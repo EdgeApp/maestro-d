@@ -12,7 +12,8 @@ import (
 	"github.com/devicelab-dev/maestro-runner/pkg/flow"
 )
 
-// handleAddMedia adds photos/videos to the device's Photos library.
+// handleAddMedia adds photos/videos to the device's Photos library. Audio is
+// refused: no tooling can write to an iOS device's Music library.
 //
 //   - Simulator: `xcrun simctl addmedia` writes real PHAssets host-side.
 //   - Real device: there is no host-side path to the Photos DB (Apple
@@ -20,7 +21,7 @@ import (
 //     it via PhotoKit (PHAssetCreationRequest). This is what lets maestro-runner
 //     support addMedia on real iOS devices — which upstream Maestro does not.
 func (d *Driver) handleAddMedia(s *flow.AddMediaStep) *core.CommandResult {
-	if err := core.ValidateMediaFiles(s.Files); err != nil {
+	if err := core.ValidateIOSMediaFiles(s.Files); err != nil {
 		return core.ErrorResult(err, err.Error())
 	}
 	for _, f := range s.Files {

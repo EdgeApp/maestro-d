@@ -52,7 +52,7 @@ var CommandSpecs = map[string]CommandSpec{
 		{Key: "timeout", Type: "int", Doc: ""},
 		{Key: "platform", Type: "string", Doc: "Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353)."},
 	}},
-	"addMedia": {Name: "addMedia", Scalar: "", BareField: "files", ValueLess: false, Compound: false, FreeForm: false, Doc: "Adds media files.", Fields: []FieldSpec{
+	"addMedia": {Name: "addMedia", Scalar: "", BareField: "files", ValueLess: false, Compound: false, FreeForm: false, Doc: "Adds media files: images and video to the photo library, and on Android audio (mp3, m4a, aac, wav, ogg, flac) to the music library.", Fields: []FieldSpec{
 		{Key: "optional", Type: "bool", Doc: ""},
 		{Key: "label", Type: "string", Doc: ""},
 		{Key: "timeout", Type: "int", Doc: ""},

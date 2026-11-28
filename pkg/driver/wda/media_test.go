@@ -229,3 +229,31 @@ func TestAddMediaClientOwnTimeout(t *testing.T) {
 		t.Errorf("addMediaTimeout = %v; it must exceed the handler's 15 s alert + 30 s PhotoKit waits", addMediaTimeout)
 	}
 }
+
+// TestAddMediaRefusesAudio covers both a real device and a simulator: the
+// Music library cannot be written, so an audio file fails clearly before any
+// file is sent or simctl runs.
+func TestAddMediaRefusesAudio(t *testing.T) {
+	client, bodies := addMediaServer(t, map[string]interface{}{"value": nil})
+	png := mediaFile(t, "red.png", []byte("PNGDATA"))
+	mp3 := mediaFile(t, "walkup-fixture.mp3", []byte("ID3"))
+
+	result := deviceDriver(client).addMedia(&flow.AddMediaStep{Files: []string{png, mp3}})
+	if result.Success || !strings.Contains(result.Message, "audio is not supported on iOS (the Music library cannot be written)") {
+		t.Errorf("device result = %+v, want the iOS audio refusal", result)
+	}
+	if len(*bodies) != 0 {
+		t.Errorf("sent %d file(s) before refusing audio", len(*bodies))
+	}
+
+	var got [][]string
+	withFakeExec(t, &got, false)
+	sim := &Driver{info: &core.PlatformInfo{Platform: "ios", IsSimulator: true}, udid: "SIM-UDID"}
+	result = sim.addMedia(&flow.AddMediaStep{Files: []string{mp3}})
+	if result.Success || !strings.Contains(result.Message, "audio is not supported on iOS") || !strings.Contains(result.Message, "walkup-fixture.mp3") {
+		t.Errorf("simulator result = %+v, want the iOS audio refusal naming the file", result)
+	}
+	if len(got) != 0 {
+		t.Errorf("ran %v, want nothing", got)
+	}
+}

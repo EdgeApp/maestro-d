@@ -937,6 +937,76 @@ func TestAddMediaSuccess(t *testing.T) {
 	}
 }
 
+// TestAddMediaDestinationPerType: an image goes under Pictures, a video under
+// Movies and an mp3 under Music, each scanned into MediaStore by its own path.
+func TestAddMediaDestinationPerType(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"photo.jpg":          "/sdcard/Pictures/MaestroRunner/photo.jpg",
+		"clip.mp4":           "/sdcard/Movies/MaestroRunner/clip.mp4",
+		"walkup-fixture.mp3": "/sdcard/Music/MaestroRunner/walkup-fixture.mp3",
+	}
+	var paths []string
+	for name := range files {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, p)
+	}
+
+	mock := &MockShellExecutor{}
+	driver := &Driver{device: mock}
+	if result := driver.addMedia(&flow.AddMediaStep{Files: paths}); !result.Success {
+		t.Fatalf("expected success, got %v", result.Error)
+	}
+
+	if len(mock.pushes) != len(files) {
+		t.Fatalf("pushes = %v, want %d", mock.pushes, len(files))
+	}
+	for _, p := range mock.pushes {
+		want := files[filepath.Base(p[0])]
+		if p[1] != want {
+			t.Errorf("push of %s went to %q, want %q", filepath.Base(p[0]), p[1], want)
+		}
+		scanned := false
+		for _, cmd := range mock.commands {
+			if strings.Contains(cmd, "scan_file") && containsArg(shellArgv(t, "content", cmd), want) {
+				scanned = true
+			}
+		}
+		if !scanned {
+			t.Errorf("%s was not scanned at %s; commands %q", filepath.Base(p[0]), want, mock.commands)
+		}
+	}
+	if !containsArg(mock.commands, "mkdir -p '/sdcard/Music/MaestroRunner'") {
+		t.Errorf("commands = %q, want the Music directory made", mock.commands)
+	}
+}
+
+// TestRemoveMediaClearsAudio: removeMedia clears the whole MediaStore index,
+// so added audio goes with the images and video.
+func TestRemoveMediaClearsAudio(t *testing.T) {
+	mp3 := filepath.Join(t.TempDir(), "walkup-fixture.mp3")
+	if err := os.WriteFile(mp3, []byte("ID3"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mock := &MockShellExecutor{}
+	driver := &Driver{device: mock}
+	if result := driver.addMedia(&flow.AddMediaStep{Files: []string{mp3}}); !result.Success {
+		t.Fatalf("addMedia: %v", result.Error)
+	}
+	mock.commands = nil
+	if result := driver.removeMedia(&flow.RemoveMediaStep{}); !result.Success {
+		t.Fatalf("removeMedia: %v", result.Error)
+	}
+	for _, want := range []string{"pm clear com.google.android.providers.media.module", "pm clear com.android.providers.media"} {
+		if !containsArg(mock.commands, want) {
+			t.Errorf("commands = %q, want %q", mock.commands, want)
+		}
+	}
+}
+
 // ============================================================================
 // WaitForAnimationToEnd Tests
 // ============================================================================

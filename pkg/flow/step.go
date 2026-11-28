@@ -988,7 +988,7 @@ type StopRecordingStep struct {
 	Path     string `yaml:"path"`
 }
 
-// AddMediaStep adds media files.
+// AddMediaStep adds media files: images and video to the photo library, and on Android audio (mp3, m4a, aac, wav, ogg, flac) to the music library.
 type AddMediaStep struct {
 	BaseStep `yaml:",inline"`
 	Files    []string `yaml:"files"`

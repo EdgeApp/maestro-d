@@ -12,7 +12,7 @@ accepted by every command and passed as CLI flags / JS `opts`.
 | Command | Scalar | Description |
 | --- | --- | --- |
 | [`acceptAlert`](#acceptalert) | _none_ | Accepts a system alert dialog (taps Allow/OK). |
-| [`addMedia`](#addmedia) | — | Adds media files. |
+| [`addMedia`](#addmedia) | — | Adds media files: images and video to the photo library, and on Android audio (mp3, m4a, aac, wav, ogg, flac) to the music library. |
 | [`assertCondition`](#assertcondition) | — | Asserts a condition. Uses a custom UnmarshalYAML because both BaseStep and Condition have a "timeout" yaml tag — Condition.Timeout is the semantically correct one here (controls how long to wait for visible/notVisible condition checks). |
 | [`assertDarkMode`](#assertdarkmode) | _none_ | Asserts the system UI is currently in dark appearance. |
 | [`assertLightMode`](#assertlightmode) | _none_ | Asserts the system UI is currently in light appearance. |
@@ -130,7 +130,7 @@ await m.acceptAlert()
 
 ## `addMedia`
 
-Adds media files.
+Adds media files: images and video to the photo library, and on Android audio (mp3, m4a, aac, wav, ogg, flac) to the music library.
 
 ```sh
 maestro-d addMedia --key value […]

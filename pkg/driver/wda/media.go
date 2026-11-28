@@ -11,14 +11,15 @@ import (
 	"github.com/devicelab-dev/maestro-runner/pkg/flow"
 )
 
-// addMedia adds photos/videos to the target's Photos library.
+// addMedia adds photos/videos to the target's Photos library. Audio is
+// refused: no tooling can write to an iOS device's Music library.
 //
 // On a simulator `xcrun simctl addmedia` writes real PHAssets the app's
 // picker can select. A real device has no host-side path to its Photos
 // database, so each file goes to the bundled WebDriverAgent's /wda/addMedia,
 // which adds it on the device through PhotoKit. (#131)
 func (d *Driver) addMedia(step *flow.AddMediaStep) *core.CommandResult {
-	if err := core.ValidateMediaFiles(step.Files); err != nil {
+	if err := core.ValidateIOSMediaFiles(step.Files); err != nil {
 		return errorResult(err, err.Error())
 	}
 	for _, f := range step.Files {
