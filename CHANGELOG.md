@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.4.3 (2026-11-28)
+
 - added: `addMedia` adds audio on Android: mp3, m4a, aac, wav, ogg and flac files go to `/sdcard/Music/MaestroRunner` and are scanned into MediaStore's audio collection, where the device's audio pickers find them (both the `uiautomator2` and `devicelab` drivers, the latter over adb, since its on-device agent inserts only images and video). `removeMedia` clears them with the rest of the MediaStore index. On iOS (simulators and devices) an audio file fails `audio is not supported on iOS (the Music library cannot be written)`, naming the file, since no tooling can write to the Music library.
 
 ## 3.4.2 (2026-11-27)
