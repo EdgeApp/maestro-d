@@ -667,6 +667,91 @@ func TestAddMedia(t *testing.T) {
 	}
 }
 
+// pushShell is a mockShell that also records adb pushes, as AndroidDevice
+// does.
+type pushShell struct {
+	mockShell
+	pushes [][2]string
+}
+
+func (p *pushShell) Push(local, remote string) error {
+	p.pushes = append(p.pushes, [2]string{local, remote})
+	return nil
+}
+
+// TestAddMediaAudio: the agent inserts only images and video, so an mp3 goes
+// over adb to /sdcard/Music and is scanned into MediaStore's audio
+// collection, beside an image and a video that still go to the agent.
+func TestAddMediaAudio(t *testing.T) {
+	dir := t.TempDir()
+	img := filepath.Join(dir, "a.jpg")
+	vid := filepath.Join(dir, "b.mp4")
+	mp3 := filepath.Join(dir, "walkup-fixture.mp3")
+	for _, f := range []string{img, vid, mp3} {
+		if err := os.WriteFile(f, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	client := newTrackingClient()
+	shell := &pushShell{}
+	res := New(client, &core.PlatformInfo{}, shell).addMedia(&flow.AddMediaStep{Files: []string{img, vid, mp3}})
+	if !res.Success {
+		t.Fatalf("addMedia failed: %v", res.Error)
+	}
+	if got := client.addMediaNames; len(got) != 2 || got[0] != "a.jpg" || got[1] != "b.mp4" {
+		t.Errorf("agent AddMedia calls = %v, want a.jpg and b.mp4 only", got)
+	}
+	if len(shell.pushes) != 1 || shell.pushes[0] != [2]string{mp3, "/sdcard/Music/MaestroRunner/walkup-fixture.mp3"} {
+		t.Errorf("pushes = %v, want the mp3 under /sdcard/Music/MaestroRunner", shell.pushes)
+	}
+	want := []string{
+		"mkdir -p '/sdcard/Music/MaestroRunner'",
+		"content call --uri content://media --method scan_file --arg '/sdcard/Music/MaestroRunner/walkup-fixture.mp3'",
+	}
+	if strings.Join(shell.commands, "\n") != strings.Join(want, "\n") {
+		t.Errorf("commands = %q, want %q", shell.commands, want)
+	}
+
+	// A shell without adb push cannot add audio.
+	res = New(newTrackingClient(), &core.PlatformInfo{}, &mockShell{}).addMedia(&flow.AddMediaStep{Files: []string{mp3}})
+	if res.Success || !strings.Contains(res.Message, "adb push") {
+		t.Errorf("result = %+v, want an adb push failure", res)
+	}
+	// Nor can a driver without a device.
+	res = New(newTrackingClient(), &core.PlatformInfo{}, nil).addMedia(&flow.AddMediaStep{Files: []string{mp3}})
+	if res.Success {
+		t.Error("audio without a device should fail")
+	}
+	// A missing audio file is named.
+	res = New(newTrackingClient(), &core.PlatformInfo{}, &pushShell{}).addMedia(&flow.AddMediaStep{Files: []string{filepath.Join(dir, "gone.mp3")}})
+	if res.Success || !strings.Contains(res.Message, "gone.mp3") {
+		t.Errorf("result = %+v, want a missing-file failure", res)
+	}
+}
+
+// TestRemoveMediaClearsAudio: removeMedia clears the whole MediaStore index,
+// so audio added over adb goes with the images and video.
+func TestRemoveMediaClearsAudio(t *testing.T) {
+	mp3 := filepath.Join(t.TempDir(), "walkup-fixture.mp3")
+	if err := os.WriteFile(mp3, []byte("ID3"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	shell := &pushShell{}
+	driver := New(newTrackingClient(), &core.PlatformInfo{}, shell)
+	if res := driver.addMedia(&flow.AddMediaStep{Files: []string{mp3}}); !res.Success {
+		t.Fatalf("addMedia: %v", res.Error)
+	}
+	shell.commands = nil
+	if res := driver.removeMedia(&flow.RemoveMediaStep{}); !res.Success {
+		t.Fatalf("removeMedia: %v", res.Error)
+	}
+	want := []string{"pm clear com.google.android.providers.media.module", "pm clear com.android.providers.media"}
+	if strings.Join(shell.commands, "\n") != strings.Join(want, "\n") {
+		t.Errorf("commands = %q, want %q", shell.commands, want)
+	}
+}
+
 func TestRemoveMedia(t *testing.T) {
 	// Happy path — at least one provider clears successfully.
 	shell := &mockShell{}

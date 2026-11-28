@@ -1759,9 +1759,7 @@ func (d *Driver) addMedia(step *flow.AddMediaStep) *core.CommandResult {
 	if d.device == nil {
 		return errorResult(fmt.Errorf("device not configured"), "addMedia requires device access")
 	}
-	pusher, ok := d.device.(interface {
-		Push(local, remote string) error
-	})
+	pusher, ok := d.device.(core.AndroidMediaDevice)
 	if !ok {
 		return errorResult(fmt.Errorf("device does not support file push"), "addMedia requires adb push support")
 	}
@@ -1770,25 +1768,8 @@ func (d *Driver) addMedia(step *flow.AddMediaStep) *core.CommandResult {
 		if _, err := os.Stat(file); err != nil {
 			return errorResult(err, fmt.Sprintf("Media file not found: %s", file))
 		}
-		destDir := "/sdcard/Pictures/MaestroRunner"
-		if core.IsVideoMedia(file) {
-			destDir = "/sdcard/Movies/MaestroRunner"
-		}
-		if _, err := d.device.Shell("mkdir -p " + core.ShellQuote(destDir)); err != nil {
-			return errorResult(err, "Failed to create media directory")
-		}
-		remote := destDir + "/" + filepath.Base(file)
-		if err := pusher.Push(file, remote); err != nil {
-			return errorResult(err, fmt.Sprintf("Failed to push media %s: %v", filepath.Base(file), err))
-		}
-		// Register the pushed file with MediaStore so the picker/gallery sees
-		// it. The MEDIA_SCANNER_SCAN_FILE broadcast is deprecated and unreliable
-		// on API 29+, so scan the file directly via `content`; fall back to the
-		// broadcast on older devices where the method is unavailable.
-		scan := fmt.Sprintf("content call --uri content://media --method scan_file --arg %s", core.ShellQuote(remote))
-		if _, err := d.device.Shell(scan); err != nil {
-			_, _ = d.device.Shell(fmt.Sprintf("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d %s",
-				core.ShellQuote("file://"+remote)))
+		if err := core.PushAndroidMedia(pusher, file); err != nil {
+			return errorResult(err, fmt.Sprintf("Failed to add media %s: %v", filepath.Base(file), err))
 		}
 	}
 

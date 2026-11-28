@@ -2083,12 +2083,22 @@ func (d *Driver) addMedia(step *flow.AddMediaStep) *core.CommandResult {
 		return errorResult(err, err.Error())
 	}
 
-	// Stream each file's bytes to the on-device agent, which inserts it into
-	// MediaStore (ContentResolver, IS_PENDING flow) so the app's picker/gallery
-	// can select it. This is the correct path on API 29+ scoped storage — the
-	// old MEDIA_SCANNER_SCAN_FILE broadcast is deprecated and doesn't register
-	// media for the modern photo picker.
+	// Stream each image or video's bytes to the on-device agent, which inserts
+	// it into MediaStore (ContentResolver, IS_PENDING flow) so the app's
+	// picker/gallery can select it. This is the correct path on API 29+ scoped
+	// storage — the old MEDIA_SCANNER_SCAN_FILE broadcast is deprecated and
+	// doesn't register media for the modern photo picker.
+	//
+	// The agent inserts only into the Images and Video collections, so audio
+	// goes over adb instead: pushed under /sdcard/Music and scanned into
+	// MediaStore's Audio collection, as the UIAutomator2 driver does.
 	for _, file := range step.Files {
+		if core.IsAudioMedia(file) {
+			if res := d.addAudioMedia(file); res != nil {
+				return res
+			}
+			continue
+		}
 		data, err := os.ReadFile(file)
 		if err != nil {
 			return errorResult(err, fmt.Sprintf("Failed to read media file %s: %v", file, err))
@@ -2100,6 +2110,25 @@ func (d *Driver) addMedia(step *flow.AddMediaStep) *core.CommandResult {
 	}
 
 	return successResult(fmt.Sprintf("Added %d media file(s)", len(step.Files)), nil)
+}
+
+// addAudioMedia pushes an audio file to the device over adb and has
+// MediaStore scan it. It returns nil on success.
+func (d *Driver) addAudioMedia(file string) *core.CommandResult {
+	if _, err := os.Stat(file); err != nil {
+		return errorResult(err, fmt.Sprintf("Media file not found: %s", file))
+	}
+	if d.device == nil {
+		return errorResult(fmt.Errorf("device not configured"), "addMedia of audio requires device access")
+	}
+	pusher, ok := d.device.(core.AndroidMediaDevice)
+	if !ok {
+		return errorResult(fmt.Errorf("device does not support file push"), "addMedia of audio requires adb push support")
+	}
+	if err := core.PushAndroidMedia(pusher, file); err != nil {
+		return errorResult(err, fmt.Sprintf("Failed to add media %s: %v", filepath.Base(file), err))
+	}
+	return nil
 }
 
 func (d *Driver) removeMedia(_ *flow.RemoveMediaStep) *core.CommandResult {

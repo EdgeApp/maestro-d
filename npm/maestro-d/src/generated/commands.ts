@@ -11,7 +11,7 @@ export interface AcceptAlertParams {
   platform?: string
 }
 
-/** Adds media files. */
+/** Adds media files: images and video to the photo library, and on Android audio (mp3, m4a, aac, wav, ogg, flac) to the music library. */
 export interface AddMediaParams {
   optional?: boolean
   label?: string
@@ -1815,7 +1815,7 @@ export interface CommandSpec {
 
 export const COMMANDS = {
   acceptAlert: { name: 'acceptAlert', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Accepts a system alert dialog (taps Allow/OK).' },
-  addMedia: { name: 'addMedia', scalar: null, bareField: 'files', valueLess: false, compound: false, doc: 'Adds media files.', files: { files: { kind: 'path' } } },
+  addMedia: { name: 'addMedia', scalar: null, bareField: 'files', valueLess: false, compound: false, doc: 'Adds media files: images and video to the photo library, and on Android audio (mp3, m4a, aac, wav, ogg, flac) to the music library.', files: { files: { kind: 'path' } } },
   assertCondition: { name: 'assertCondition', scalar: null, bareField: null, valueLess: false, compound: false, doc: 'Asserts a condition. Uses a custom UnmarshalYAML because both BaseStep and Condition have a "timeout" yaml tag — Condition.Timeout is the semantically correct one here (controls how long to wait for visible/notVisible condition checks).' },
   assertDarkMode: { name: 'assertDarkMode', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Asserts the system UI is currently in dark appearance.' },
   assertLightMode: { name: 'assertLightMode', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Asserts the system UI is currently in light appearance.' },
