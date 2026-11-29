@@ -13,6 +13,7 @@ accepted by every command and passed as CLI flags / JS `opts`.
 | --- | --- | --- |
 | [`acceptAlert`](#acceptalert) | _none_ | Accepts a system alert dialog (taps Allow/OK). |
 | [`addMedia`](#addmedia) | — | Adds media files: images and video to the photo library, and on Android audio (mp3, m4a, aac, wav, ogg, flac) to the music library. |
+| [`answerJavascriptDialog`](#answerjavascriptdialog) | `accept` | Accepts (accept: true) or dismisses (accept: false) the JavaScript dialog open on the current browser tab, typing promptText into a prompt first; the bare form is accept or dismiss. Accepting a beforeunload warning lets the navigation that raised it finish, and the step waits for that page to load; dismissing it keeps the page. It fails when no dialog is open, and when promptText is given for a dialog that is not a prompt. The browser (cdp) only; other drivers answer UNSUPPORTED. |
 | [`assertCondition`](#assertcondition) | — | Asserts a condition. Uses a custom UnmarshalYAML because both BaseStep and Condition have a "timeout" yaml tag — Condition.Timeout is the semantically correct one here (controls how long to wait for visible/notVisible condition checks). |
 | [`assertDarkMode`](#assertdarkmode) | _none_ | Asserts the system UI is currently in dark appearance. |
 | [`assertLightMode`](#assertlightmode) | _none_ | Asserts the system UI is currently in light appearance. |
@@ -55,6 +56,7 @@ accepted by every command and passed as CLI flags / JS `opts`.
 | [`inputRandomPersonName`](#inputrandompersonname) | _none_ | Generates random input. |
 | [`inputRandomText`](#inputrandomtext) | _none_ | Generates random input. |
 | [`inputText`](#inputtext) | `text` | Inputs text. |
+| [`javascriptDialog`](#javascriptdialog) | `type` | Reads the JavaScript dialog open on the current browser tab, waiting up to timeout (default 2000 ms) for one to open, as data {type, message, defaultPrompt, url}; type is alert, confirm, prompt or beforeunload. It fails when none opens, or when type: names another kind. A dialog stays open for this step while no other step runs, and while openLink, openBrowser, launchApp or back navigates (a beforeunload warning: the navigation waits for answerJavascriptDialog); any other step accepts it first. The browser (cdp) only; other drivers answer UNSUPPORTED. |
 | [`keyboardVisible`](#keyboardvisible) | _none_ | Reports whether the software keyboard is on screen, as data {visible}, on Android (uiautomator2 and devicelab drivers) and iOS (WebDriverAgent). |
 | [`killApp`](#killapp) | `appId` | Kills an app. |
 | [`launchApp`](#launchapp) | `appId` | Launches an app. |
@@ -146,6 +148,28 @@ await m.addMedia({ … })
 | `timeout` | `number` |  |
 | `platform` | `string` | Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). |
 | `files` | `string[]` | A file on the caller's machine: uploaded to a hub. |
+
+## `answerJavascriptDialog`
+
+Accepts (accept: true) or dismisses (accept: false) the JavaScript dialog open on the current browser tab, typing promptText into a prompt first; the bare form is accept or dismiss. Accepting a beforeunload warning lets the navigation that raised it finish, and the step waits for that page to load; dismissing it keeps the page. It fails when no dialog is open, and when promptText is given for a dialog that is not a prompt. The browser (cdp) only; other drivers answer UNSUPPORTED.
+
+```sh
+maestro-d answerJavascriptDialog <accept>
+maestro-d answerJavascriptDialog --accept <accept> [--key value …]
+```
+```js
+await m.answerJavascriptDialog('<accept>')
+await m.answerJavascriptDialog({ accept: '<accept>', … })
+```
+
+| Key | Type | Description |
+| --- | --- | --- |
+| `optional` | `boolean` |  |
+| `label` | `string` |  |
+| `timeout` | `number` |  |
+| `platform` | `string` | Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). |
+| `accept` | `boolean` | true to accept (OK, Leave), false to dismiss (Cancel, Stay) |
+| `promptText` | `string` | The text a prompt answers with (a prompt only) |
 
 ## `assertCondition`
 
@@ -1252,6 +1276,28 @@ await m.inputText({ text: '<text>', … })
 | `repeat` | `number` | Tap repeat count |
 | `delay` | `number` | Delay between repeats (ms) |
 | `waitToSettleTimeoutMs` | `number` | Wait for UI settle (ms) |
+
+## `javascriptDialog`
+
+Reads the JavaScript dialog open on the current browser tab, waiting up to timeout (default 2000 ms) for one to open, as data {type, message, defaultPrompt, url}; type is alert, confirm, prompt or beforeunload. It fails when none opens, or when type: names another kind. A dialog stays open for this step while no other step runs, and while openLink, openBrowser, launchApp or back navigates (a beforeunload warning: the navigation waits for answerJavascriptDialog); any other step accepts it first. The browser (cdp) only; other drivers answer UNSUPPORTED.
+
+```sh
+maestro-d javascriptDialog <type>
+maestro-d javascriptDialog --type <type> [--key value …]
+```
+```js
+await m.javascriptDialog('<type>')
+await m.javascriptDialog({ type: '<type>', … })
+```
+
+| Key | Type | Description |
+| --- | --- | --- |
+| `optional` | `boolean` |  |
+| `label` | `string` |  |
+| `timeout` | `number` |  |
+| `platform` | `string` | Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). |
+| `type` | `string` | The kind the dialog must be: alert, confirm, prompt or beforeunload (default any) |
+| `output` | `string` | Variable that receives the dialog as JSON |
 
 ## `keyboardVisible`
 

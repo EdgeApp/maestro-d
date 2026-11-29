@@ -59,6 +59,14 @@ var CommandSpecs = map[string]CommandSpec{
 		{Key: "platform", Type: "string", Doc: "Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353)."},
 		{Key: "files", Type: "[]string", Doc: "", Path: true},
 	}},
+	"answerJavascriptDialog": {Name: "answerJavascriptDialog", Scalar: "accept", BareField: "accept", ValueLess: false, Compound: false, FreeForm: false, Doc: "Accepts (accept: true) or dismisses (accept: false) the JavaScript dialog open on the current browser tab, typing promptText into a prompt first; the bare form is accept or dismiss. Accepting a beforeunload warning lets the navigation that raised it finish, and the step waits for that page to load; dismissing it keeps the page. It fails when no dialog is open, and when promptText is given for a dialog that is not a prompt. The browser (cdp) only; other drivers answer UNSUPPORTED.", Fields: []FieldSpec{
+		{Key: "optional", Type: "bool", Doc: ""},
+		{Key: "label", Type: "string", Doc: ""},
+		{Key: "timeout", Type: "int", Doc: ""},
+		{Key: "platform", Type: "string", Doc: "Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353)."},
+		{Key: "accept", Type: "*bool", Doc: "true to accept (OK, Leave), false to dismiss (Cancel, Stay)"},
+		{Key: "promptText", Type: "string", Doc: "The text a prompt answers with (a prompt only)"},
+	}},
 	"assertCondition": {Name: "assertCondition", Scalar: "", ValueLess: false, Compound: false, FreeForm: false, Doc: "Asserts a condition. Uses a custom UnmarshalYAML because both BaseStep and Condition have a \"timeout\" yaml tag — Condition.Timeout is the semantically correct one here (controls how long to wait for visible/notVisible condition checks).", Fields: []FieldSpec{
 		{Key: "visible", Type: "*Selector", Doc: ""},
 		{Key: "notVisible", Type: "*Selector", Doc: ""},
@@ -624,6 +632,14 @@ var CommandSpecs = map[string]CommandSpec{
 		{Key: "repeat", Type: "int", Doc: "Tap repeat count"},
 		{Key: "delay", Type: "int", Doc: "Delay between repeats (ms)"},
 		{Key: "waitToSettleTimeoutMs", Type: "int", Doc: "Wait for UI settle (ms)"},
+	}},
+	"javascriptDialog": {Name: "javascriptDialog", Scalar: "type", BareField: "type", ValueLess: false, Compound: false, FreeForm: false, Doc: "Reads the JavaScript dialog open on the current browser tab, waiting up to timeout (default 2000 ms) for one to open, as data {type, message, defaultPrompt, url}; type is alert, confirm, prompt or beforeunload. It fails when none opens, or when type: names another kind. A dialog stays open for this step while no other step runs, and while openLink, openBrowser, launchApp or back navigates (a beforeunload warning: the navigation waits for answerJavascriptDialog); any other step accepts it first. The browser (cdp) only; other drivers answer UNSUPPORTED.", Fields: []FieldSpec{
+		{Key: "optional", Type: "bool", Doc: ""},
+		{Key: "label", Type: "string", Doc: ""},
+		{Key: "timeout", Type: "int", Doc: ""},
+		{Key: "platform", Type: "string", Doc: "Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353)."},
+		{Key: "type", Type: "string", Doc: "The kind the dialog must be: alert, confirm, prompt or beforeunload (default any)"},
+		{Key: "output", Type: "string", Doc: "Variable that receives the dialog as JSON"},
 	}},
 	"keyboardVisible": {Name: "keyboardVisible", Scalar: "", ValueLess: true, Compound: false, FreeForm: false, Doc: "Reports whether the software keyboard is on screen, as data {visible}, on Android (uiautomator2 and devicelab drivers) and iOS (WebDriverAgent).", Fields: []FieldSpec{
 		{Key: "optional", Type: "bool", Doc: ""},

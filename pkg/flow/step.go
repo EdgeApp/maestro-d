@@ -104,6 +104,10 @@ const (
 	StepSwitchTab StepType = "switchTab"
 	StepCloseTab  StepType = "closeTab"
 
+	// JavaScript dialogs (web-only, maestro-d: jsdialog_steps.go)
+	StepJavascriptDialog       StepType = "javascriptDialog"
+	StepAnswerJavascriptDialog StepType = "answerJavascriptDialog"
+
 	// Browser Network Interception (web-only)
 	StepMockNetwork          StepType = "mockNetwork"
 	StepBlockNetwork         StepType = "blockNetwork"

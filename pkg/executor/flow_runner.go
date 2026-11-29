@@ -574,6 +574,8 @@ func (fr *FlowRunner) executeStep(idx int, step flow.Step) (report.Status, strin
 		result = fr.executeSamplerStep(step)
 	case *flow.HoverOnStep, *flow.HoldOnStep, *flow.DragPathStep: // maestro-d: pointer gestures (pointer.go)
 		result = fr.executePointerStep(step)
+	case *flow.JavascriptDialogStep, *flow.AnswerJavascriptDialogStep: // maestro-d: the browser's dialogs (jsdialog.go)
+		result = fr.executeJavascriptDialogStep(step)
 
 	// PasteText - use in-memory copiedText first, clipboard as fallback
 	case *flow.PasteTextStep:
@@ -1661,6 +1663,9 @@ func (fr *FlowRunner) executeNestedStep(step flow.Step) *core.CommandResult {
 	case *flow.HoverOnStep, *flow.HoldOnStep, *flow.DragPathStep: // maestro-d: pointer gestures (pointer.go)
 		fr.script.ExpandStep(step)
 		result = fr.executePointerStep(step)
+	case *flow.JavascriptDialogStep, *flow.AnswerJavascriptDialogStep: // maestro-d: the browser's dialogs (jsdialog.go)
+		fr.script.ExpandStep(step)
+		result = fr.executeJavascriptDialogStep(step)
 	case *flow.EvalBrowserScriptStep:
 		fr.script.ExpandStep(step)
 		result = fr.driver.Execute(step)

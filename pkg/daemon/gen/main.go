@@ -33,8 +33,9 @@ import (
 // scalarOverrides covers clauses whose scalar branch doesn't assign a
 // tagged field directly (a switch on the value instead).
 var scalarOverrides = map[string]string{
-	"setAirplaneMode": "enabled",
-	"setDarkMode":     "enabled",
+	"setAirplaneMode":        "enabled",
+	"setDarkMode":            "enabled",
+	"answerJavascriptDialog": "accept", // accept or dismiss
 }
 
 // commandOverrides patch clauses the AST walk can't describe: the value

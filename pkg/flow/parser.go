@@ -282,7 +282,8 @@ func isStepType(key string) bool {
 		StepSetTrafficShape, StepResetTrafficShape, // maestro-d
 		StepSetStatusBar, StepKeyboardVisible, StepStartSampler, StepStopSampler, // maestro-d
 		StepHoverOn, StepHoldOn, StepDragPath, // maestro-d
-		StepMoveMouse, StepClickOn, StepScrollAt: // maestro-d
+		StepMoveMouse, StepClickOn, StepScrollAt, // maestro-d
+		StepJavascriptDialog, StepAnswerJavascriptDialog: // maestro-d
 		return true
 	}
 	return false
@@ -763,6 +764,36 @@ func decodeStep(stepType StepType, valueNode *yaml.Node, sourcePath string) (Ste
 		}
 		s.StepType = stepType
 		return validatedPointerStep(&s, valueNode, sourcePath)
+
+	case StepJavascriptDialog: // maestro-d (jsdialog_steps.go)
+		var s JavascriptDialogStep
+		if valueNode.Kind == yaml.ScalarNode {
+			s.DialogType = valueNode.Value
+		} else if err := valueNode.Decode(&s); err != nil {
+			return nil, wrapParseError(sourcePath, valueNode.Line, err)
+		}
+		if err := ValidateJavascriptDialog(&s); err != nil {
+			return nil, wrapParseError(sourcePath, valueNode.Line, err)
+		}
+		s.StepType = stepType
+		return &s, nil
+
+	case StepAnswerJavascriptDialog: // maestro-d (jsdialog_steps.go)
+		var s AnswerJavascriptDialogStep
+		if valueNode.Kind == yaml.ScalarNode {
+			accept, err := answerJavascriptDialogScalar(valueNode.Value)
+			if err != nil {
+				return nil, wrapParseError(sourcePath, valueNode.Line, err)
+			}
+			s.Accept = &accept
+		} else if err := valueNode.Decode(&s); err != nil {
+			return nil, wrapParseError(sourcePath, valueNode.Line, err)
+		}
+		if err := ValidateAnswerJavascriptDialog(&s); err != nil {
+			return nil, wrapParseError(sourcePath, valueNode.Line, err)
+		}
+		s.StepType = stepType
+		return &s, nil
 
 	case StepSetTrafficShape: // maestro-d (trafficshape.go)
 		var s SetTrafficShapeStep

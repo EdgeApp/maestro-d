@@ -92,9 +92,9 @@ type Driver struct {
 	viewportW     int
 	viewportH     int
 
-	// Dialog handling
-	dialogCh chan *proto.PageJavascriptDialogOpening
-	stopCh   chan struct{}
+	// Dialog handling (maestro-d: jsdialog.go)
+	dialogs dialogTracker
+	stopCh  chan struct{}
 
 	// Tab management
 	tabLabels map[string]*rod.Page // label → page mapping
@@ -244,14 +244,13 @@ func New(cfg Config) (*Driver, error) {
 		findTimeoutMs: defaultFindTimeoutMs,
 		viewportW:     cfg.ViewportW,
 		viewportH:     cfg.ViewportH,
-		dialogCh:      make(chan *proto.PageJavascriptDialogOpening, 10),
 		stopCh:        make(chan struct{}),
 		tabLabels:     make(map[string]*rod.Page),
 		warnedFields:  make(map[string]bool),
 	}
 
 	// Start background handlers
-	d.startDialogHandler()
+	d.watchDialogs(page)
 	d.startConsoleHandler()
 
 	// Navigate to initial URL if provided
@@ -263,34 +262,6 @@ func New(cfg Config) (*Driver, error) {
 	}
 
 	return d, nil
-}
-
-// startDialogHandler starts a background goroutine to capture and auto-dismiss dialog events.
-// Native JS dialogs (alert/confirm/prompt) block all CDP communication until handled.
-// Uses Rod's EachEvent pattern — the goroutine blocks until the browser closes.
-func (d *Driver) startDialogHandler() {
-	go d.page.EachEvent(func(e *proto.PageJavascriptDialogOpening) bool {
-		// Capture event for explicit acceptAlert/dismissAlert steps
-		select {
-		case d.dialogCh <- e:
-		default:
-			// Channel full — drop oldest
-			select {
-			case <-d.dialogCh:
-			default:
-			}
-			d.dialogCh <- e
-		}
-
-		// Auto-accept the dialog to unblock CDP communication.
-		// Tests can still use acceptAlert/dismissAlert for explicit handling.
-		err := proto.PageHandleJavaScriptDialog{Accept: true, PromptText: ""}.Call(d.page)
-		if err != nil {
-			log.Printf("[browser] failed to auto-dismiss dialog (%s): %v", e.Type, err)
-		}
-
-		return false // keep listening
-	})()
 }
 
 // writeChromePref writes a Chrome Preferences file that disables password manager
@@ -564,6 +535,7 @@ func (d *Driver) navigateAndWait(page *rod.Page, navigate func() error) (err err
 // Execute runs a single step and returns the result.
 func (d *Driver) Execute(step flow.Step) *core.CommandResult {
 	start := time.Now()
+	defer d.beginStep(step)() // maestro-d: what happens to a JavaScript dialog (jsdialog.go)
 
 	var result *core.CommandResult
 	switch s := step.(type) {
@@ -650,6 +622,10 @@ func (d *Driver) Execute(step flow.Step) *core.CommandResult {
 		result = d.takeScreenshot(&flow.TakeScreenshotStep{CropOn: s.CropOn})
 
 	// Alert handling
+	case *flow.JavascriptDialogStep: // maestro-d (jsdialog.go); the executor calls these directly
+		result = d.JavascriptDialog(s)
+	case *flow.AnswerJavascriptDialogStep:
+		result = d.AnswerJavascriptDialog(s)
 	case *flow.AcceptAlertStep:
 		result = d.acceptAlert(s)
 	case *flow.DismissAlertStep:
@@ -752,7 +728,9 @@ func (d *Driver) Execute(step flow.Step) *core.CommandResult {
 
 // Screenshot captures the current page as PNG.
 func (d *Driver) Screenshot() ([]byte, error) {
-	return d.page.Screenshot(true, nil)
+	page, held := d.readPage()
+	data, err := page.Screenshot(true, nil)
+	return data, heldDialogError("screenshot", held, err)
 }
 
 // LocateElement finds sel's element with its bounds where a screenshot shows
@@ -831,9 +809,10 @@ func (d *Driver) screenshotBounds(elem *rod.Element) (core.Bounds, error) {
 
 // Hierarchy returns the full accessibility tree as JSON.
 func (d *Driver) Hierarchy() ([]byte, error) {
-	result, err := proto.AccessibilityGetFullAXTree{}.Call(d.page)
+	page, held := d.readPage()
+	result, err := proto.AccessibilityGetFullAXTree{}.Call(page)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get AX tree: %w", err)
+		return nil, fmt.Errorf("failed to get AX tree: %w", heldDialogError("hierarchy", held, err))
 	}
 	return json.Marshal(result.Nodes)
 }

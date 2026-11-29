@@ -1095,11 +1095,8 @@ func (d *Driver) waitForPageReady(page *rod.Page, tracker *networkTracker) {
 
 // back navigates back in browser history.
 func (d *Driver) back(step *flow.BackStep) *core.CommandResult {
-	page := d.page
-	if err := d.navigateAndWait(page, page.NavigateBack); err != nil {
-		return errorResult(err, "Failed to navigate back")
-	}
-	return successResult("Navigated back", nil)
+	return d.navigateHoldingDialogs(d.page, "the back navigation", "Navigated back", "Failed to navigate back",
+		func(p *rod.Page) error { return p.NavigateBack() })
 }
 
 // pressKey presses a keyboard key, optionally combined with modifiers via
@@ -1180,12 +1177,8 @@ func (d *Driver) launchApp(step *flow.LaunchAppStep) *core.CommandResult {
 		d.clearAllState()
 	}
 
-	page := d.page
-	if err := d.navigateAndWait(page, func() error { return page.Navigate(url) }); err != nil {
-		return errorResult(err, fmt.Sprintf("Failed to navigate to %s", url))
-	}
-
-	return successResult(fmt.Sprintf("Navigated to %s", url), nil)
+	return d.navigateHoldingDialogs(d.page, "the navigation to "+url, fmt.Sprintf("Navigated to %s", url), fmt.Sprintf("Failed to navigate to %s", url),
+		func(p *rod.Page) error { return p.Navigate(url) })
 }
 
 // stopApp navigates to about:blank.
@@ -1302,11 +1295,8 @@ func (d *Driver) openBrowser(step *flow.OpenBrowserStep) *core.CommandResult {
 
 // navigateToURL navigates to a URL and waits for load (shared by openLink/openBrowser).
 func (d *Driver) navigateToURL(url string) *core.CommandResult {
-	page := d.page
-	if err := d.navigateAndWait(page, func() error { return page.Navigate(url) }); err != nil {
-		return errorResult(err, fmt.Sprintf("Failed to open %s", url))
-	}
-	return successResult(fmt.Sprintf("Opened %s", url), nil)
+	return d.navigateHoldingDialogs(d.page, "the navigation to "+url, fmt.Sprintf("Opened %s", url), fmt.Sprintf("Failed to open %s", url),
+		func(p *rod.Page) error { return p.Navigate(url) })
 }
 
 // setLocation sets geolocation via Emulation CDP domain.
@@ -1473,29 +1463,28 @@ func (d *Driver) dismissAlert(step *flow.DismissAlertStep) *core.CommandResult {
 	return d.handleDialog(false)
 }
 
-// handleDialog accepts or dismisses the current JS dialog (shared by acceptAlert/dismissAlert).
-// Dialogs are auto-accepted by startDialogHandler to unblock CDP. If the dialog was already
-// auto-handled, we drain the channel and succeed — the explicit step is still meaningful
-// as documentation of intent.
+// handleDialog accepts or dismisses the current JS dialog (shared by
+// acceptAlert/dismissAlert): the one held open (jsdialog.go), else one this
+// driver did not see open. A dialog already accepted automatically, while
+// a step that does not answer dialogs ran, also succeeds: the explicit step
+// still documents the intent.
 func (d *Driver) handleDialog(accept bool) *core.CommandResult {
-	err := proto.PageHandleJavaScriptDialog{Accept: accept}.Call(d.page)
-	if err != nil {
-		// Dialog may have been auto-handled — check if one was recently captured
-		select {
-		case <-d.dialogCh:
-			// Dialog existed and was auto-accepted
-		default:
-			action := "accept"
-			if !accept {
-				action = "dismiss"
-			}
+	action, done := "accept", "Accepted alert"
+	if !accept {
+		action, done = "dismiss", "Dismissed alert"
+	}
+	if info := d.openDialog(d.page); info != nil {
+		if _, err := d.answerDialog(d.page, info, accept, ""); err != nil {
+			return errorResult(err, fmt.Sprintf("Failed to %s the alert", action))
+		}
+		return successResult(done, nil)
+	}
+	if err := (proto.PageHandleJavaScriptDialog{Accept: accept}).Call(d.page); err != nil {
+		if d.takeAutoAccepted(d.page) == nil {
 			return errorResult(err, fmt.Sprintf("No alert to %s", action))
 		}
 	}
-	if accept {
-		return successResult("Accepted alert", nil)
-	}
-	return successResult("Dismissed alert", nil)
+	return successResult(done, nil)
 }
 
 // --- Helper functions ---
@@ -2020,6 +2009,7 @@ func (d *Driver) initPage(page *rod.Page) error {
 		return err
 	}
 	_, err := page.EvalOnNewDocument(jsHelperCode)
+	d.watchDialogs(page) // maestro-d: jsdialog.go
 	return err
 }
 
@@ -2057,6 +2047,7 @@ func (d *Driver) switchTab(step *flow.SwitchTabStep) *core.CommandResult {
 			return errorResult(fmt.Errorf("switchTab: no tab with label %q", step.TabLabel), "")
 		}
 		d.page = page
+		d.watchDialogs(d.page)
 		return successResult(fmt.Sprintf("Switched to tab %q", step.TabLabel), nil)
 	}
 
@@ -2072,6 +2063,7 @@ func (d *Driver) switchTab(step *flow.SwitchTabStep) *core.CommandResult {
 			return errorResult(fmt.Errorf("switchTab: index %d out of range (have %d tabs)", step.Index, len(pages)), "")
 		}
 		d.page = pages[step.Index]
+		d.watchDialogs(d.page)
 		return successResult(fmt.Sprintf("Switched to tab index %d", step.Index), nil)
 	}
 
@@ -2083,6 +2075,7 @@ func (d *Driver) switchTab(step *flow.SwitchTabStep) *core.CommandResult {
 		}
 		if matchURLPattern(info.URL, step.URL) {
 			d.page = p
+			d.watchDialogs(d.page)
 			return successResult(fmt.Sprintf("Switched to tab matching %q", step.URL), nil)
 		}
 	}
@@ -2114,6 +2107,7 @@ func (d *Driver) closeTab() *core.CommandResult {
 	for _, p := range pages {
 		if p != current {
 			d.page = p
+			d.watchDialogs(p)
 			break
 		}
 	}
@@ -2121,6 +2115,7 @@ func (d *Driver) closeTab() *core.CommandResult {
 	if err := current.Close(); err != nil {
 		return errorResult(fmt.Errorf("closeTab: %w", err), "")
 	}
+	d.forgetDialogs(current) // maestro-d: jsdialog.go
 
 	return successResult("Closed tab", nil)
 }
