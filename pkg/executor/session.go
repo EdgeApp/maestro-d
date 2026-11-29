@@ -279,6 +279,11 @@ func NewSession(ctx context.Context, driver core.Driver, rc RunnerConfig, sc Ses
 			return nil, fmt.Errorf("session: %w", err)
 		}
 	}
+	if setter, ok := inner.(core.ExpectedAppSetter); ok {
+		// The session was created with no app, so a driver that reads its
+		// UI tree for one learns it here.
+		setter.SetExpectedApp(fr.flow.Config.EffectiveAppID())
+	}
 	resetConsoleLogs(driver)
 	fr.flowWriter.Start()
 

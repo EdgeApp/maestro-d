@@ -333,7 +333,7 @@ func (d *Driver) assertVisibleCount(step *flow.AssertVisibleStep, want int) *cor
 // countVisibleMatchesOnce takes one page-source snapshot and counts the
 // selector's visible matches.
 func (d *Driver) countVisibleMatchesOnce(sel flow.Selector) (int, error) {
-	pageSource, err := d.client.Source()
+	pageSource, err := d.source()
 	if err != nil {
 		return 0, err
 	}
@@ -1129,6 +1129,8 @@ func (d *Driver) launchApp(step *flow.LaunchAppStep) *core.CommandResult {
 	// stopApp: true asks for a fresh process. WDA's launch only activates
 	// an app that is already running, so it must be terminated first.
 	stopFirst := step.StopApp != nil && *step.StopApp
+
+	d.SetExpectedApp(bundleID)
 
 	// If no session exists, create one (which also launches the app)
 	newSession := false

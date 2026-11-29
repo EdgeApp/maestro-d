@@ -274,6 +274,14 @@ type SessionEnsurer interface {
 	EnsureSession(appID string) error
 }
 
+// maestro-d: ExpectedAppSetter is an optional interface for a driver that
+// reads its UI tree for the app the session drives (WDA, whose /source
+// otherwise describes the app it guesses is active). An attach that creates
+// its session with no app names the session's appId through it.
+type ExpectedAppSetter interface {
+	SetExpectedApp(bundleID string)
+}
+
 // ScreenRecorder is an optional interface drivers can implement to record the
 // device screen while a flow runs (--record). Recording is best-effort: the
 // executor logs a failure from either method and continues, so an error here

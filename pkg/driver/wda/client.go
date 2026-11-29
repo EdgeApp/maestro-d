@@ -166,6 +166,22 @@ func (c *Client) ActivateApp(bundleID string) error {
 	return err
 }
 
+// AppState returns the XCUIApplicationState of an app: 1 not running,
+// 2 running in the background suspended, 3 in the background, 4 in the
+// foreground.
+func (c *Client) AppState(bundleID string) (int, error) {
+	resp, err := c.post(c.sessionPath("/wda/apps/state"), map[string]interface{}{
+		"bundleId": bundleID,
+	})
+	if err != nil {
+		return 0, err
+	}
+	if v, ok := resp["value"].(float64); ok {
+		return int(v), nil
+	}
+	return 0, fmt.Errorf("invalid app state response")
+}
+
 // Touch actions
 
 // Tap performs a tap at coordinates.
