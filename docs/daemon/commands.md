@@ -1485,6 +1485,7 @@ await m.openLink({ link: '<link>', … })
 | `link` | `string` |  |
 | `autoVerify` | `boolean` |  |
 | `browser` | `boolean` |  |
+| `appId` | `string` | AppID is the Android app to open the link in, on the Appium driver, which opens a custom-scheme link only in a named package (maestro-d). Without it the driver uses the app launchApp started, else the session's app. Other drivers ignore it. |
 
 ## `openNotifications`
 

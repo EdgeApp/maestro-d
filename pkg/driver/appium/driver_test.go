@@ -1974,7 +1974,7 @@ func TestHideKeyboardError(t *testing.T) {
 func TestOpenLinkError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		if strings.HasSuffix(r.URL.Path, "/url") {
+		if strings.HasSuffix(r.URL.Path, "/url") || strings.HasSuffix(r.URL.Path, "/execute/sync") {
 			writeJSON(w, map[string]interface{}{
 				"value": map[string]interface{}{
 					"error":   "open link failed",

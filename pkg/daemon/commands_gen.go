@@ -735,6 +735,7 @@ var CommandSpecs = map[string]CommandSpec{
 		{Key: "link", Type: "string", Doc: ""},
 		{Key: "autoVerify", Type: "*bool", Doc: ""},
 		{Key: "browser", Type: "*bool", Doc: ""},
+		{Key: "appId", Type: "string", Doc: "AppID is the Android app to open the link in, on the Appium driver, which opens a custom-scheme link only in a named package (maestro-d). Without it the driver uses the app launchApp started, else the session's app. Other drivers ignore it."},
 	}},
 	"openNotifications": {Name: "openNotifications", Scalar: "", ValueLess: true, Compound: false, FreeForm: false, Doc: "Pulls down the Android notification shade. Android-only (no-op on iOS).", Fields: []FieldSpec{
 		{Key: "optional", Type: "bool", Doc: ""},

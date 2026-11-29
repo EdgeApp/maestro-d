@@ -659,6 +659,11 @@ type OpenLinkStep struct {
 	Link       string `yaml:"link"`
 	AutoVerify *bool  `yaml:"autoVerify"`
 	Browser    *bool  `yaml:"browser"`
+	// AppID is the Android app to open the link in, on the Appium driver,
+	// which opens a custom-scheme link only in a named package (maestro-d).
+	// Without it the driver uses the app launchApp started, else the
+	// session's app. Other drivers ignore it.
+	AppID string `yaml:"appId"`
 }
 
 // OpenBrowserStep opens a URL in the browser.
