@@ -763,3 +763,44 @@ func TestSession_RunDone(t *testing.T) {
 	}
 	s.Close()
 }
+
+// EndSubscribers ends every subscriber with ErrClosed and keeps an
+// always-on source running for the next owner, who can subscribe again.
+func TestSession_EndSubscribersKeepsSource(t *testing.T) {
+	src := newStub(AlwaysOn)
+	s := NewSession(src)
+	defer s.Close()
+	if err := s.Start(Options{FPS: DefaultFPS}); err != nil {
+		t.Fatal(err)
+	}
+	run := src.next(t)
+	a, err := s.Subscribe(Options{FPS: DefaultFPS})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.Subscribe(Options{FPS: DefaultFPS})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.EndSubscribers()
+	for _, sub := range []*Subscriber{a, b} {
+		if _, ok := <-sub.Packets(); ok {
+			t.Fatal("subscriber still open")
+		}
+		if !errors.Is(sub.Err(), ErrClosed) {
+			t.Fatalf("subscriber err %v", sub.Err())
+		}
+	}
+	if st, _ := s.State(); st != StateCapturing {
+		t.Fatalf("state %s", st)
+	}
+	select {
+	case <-run.exited:
+		t.Fatal("the source stopped")
+	default:
+	}
+	src.none(t)
+	if _, err := s.Subscribe(Options{FPS: DefaultFPS}); err != nil {
+		t.Fatalf("subscribe after: %v", err)
+	}
+}

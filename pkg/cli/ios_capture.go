@@ -11,10 +11,19 @@ package cli
 // capture that fails never fails the attach: the driver answers why
 // through core.Capturer. ios.go reaches this through three hooks; see
 // docs/daemon/UPSTREAM.md.
+//
+// Stopping one device's capture can re-enumerate the other USB iOS devices
+// on the Mac (CoreMediaIO drops them off usbmux), killing their
+// WebDriverAgent connections. So with RunConfig.KeepScreenCapture (the
+// daemon's attach) a detach keeps the device's capture running, with no
+// subscribers, and the next attach of the device reuses it: neither the
+// detach nor that attach starts or stops a capture stream. A kept capture
+// ends when it is lost (the device was unplugged) or with the process.
 
 import (
 	"context"
 	"runtime"
+	"sync"
 	"time"
 
 	goios "github.com/danielpaulus/go-ios/ios"
@@ -56,7 +65,85 @@ type iosCapture struct {
 	udid string
 	dev  iosCaptureDevice // nil when capture never started
 	err  error            // why the device has no capture, or nil
-	kept bool
+	kept bool             // the driver owns it (bind)
+	keep bool             // its end parks dev in iosKept instead of closing it
+}
+
+// iosKept holds the captures kept running between attachments, by UDID.
+var iosKept = &keptCaptures{m: map[string]*keptCapture{}}
+
+type keptCaptures struct {
+	mu sync.Mutex
+	m  map[string]*keptCapture
+}
+
+type keptCapture struct {
+	dev  iosCaptureDevice
+	stop func() // cancels the watch that ends it when it is lost
+}
+
+// put keeps dev running for udid's next attach. It ends dev's subscribers
+// (the last attachment's streams and recording) and reports false, keeping
+// nothing, when dev's session is not capturing.
+func (k *keptCaptures) put(udid string, dev iosCaptureDevice) bool {
+	sess := dev.Session()
+	if sess == nil {
+		return false
+	}
+	if st, _ := sess.State(); st != capture.StateCapturing {
+		return false
+	}
+	sess.EndSubscribers()
+	kc := &keptCapture{dev: dev}
+	k.mu.Lock()
+	if old := k.m[udid]; old != nil && old.dev != dev {
+		// Never expected (an attach takes the kept one first); do not leak it.
+		go k.end(udid, old)
+	}
+	k.m[udid] = kc
+	k.mu.Unlock()
+	kc.stop = sess.OnState(func(st capture.State, reason string) {
+		if st == capture.StateLost || st == capture.StateUnavailable {
+			logger.Info("capture %s: the kept capture ended (%s)", udid, reason)
+			// Close waits for the source's Run, which is calling this.
+			go k.end(udid, kc)
+		}
+	})
+	logger.Info("capture %s: kept running for the next attach (stopping it would re-enumerate the Mac's USB iOS devices)", udid)
+	return true
+}
+
+// take hands udid's kept capture to an attach, or nil when there is none
+// or it no longer captures (that one is closed).
+func (k *keptCaptures) take(udid string) iosCaptureDevice {
+	k.mu.Lock()
+	kc := k.m[udid]
+	delete(k.m, udid)
+	k.mu.Unlock()
+	if kc == nil {
+		return nil
+	}
+	if kc.stop != nil {
+		kc.stop()
+	}
+	if st, _ := kc.dev.Session().State(); st != capture.StateCapturing {
+		kc.dev.Close()
+		return nil
+	}
+	return kc.dev
+}
+
+// end forgets and closes kc when it is still udid's kept capture.
+func (k *keptCaptures) end(udid string, kc *keptCapture) {
+	k.mu.Lock()
+	if k.m[udid] == kc {
+		delete(k.m, udid)
+	}
+	k.mu.Unlock()
+	if kc.stop != nil {
+		kc.stop()
+	}
+	kc.dev.Close()
 }
 
 // startIOSCapture is CreateIOSDriver's step 0. It returns nil when the
@@ -65,9 +152,17 @@ func startIOSCapture(cfg *RunConfig, udid string, isSimulator bool) *iosCapture 
 	if !cfg.ScreenCapture || isSimulator {
 		return nil
 	}
-	c := &iosCapture{udid: udid}
+	c := &iosCapture{udid: udid, keep: cfg.KeepScreenCapture}
 	if iosCaptureGOOS != "darwin" {
 		c.err = &capture.Unavailable{Reason: capture.ReasonNotMacOS, Message: "iOS screen capture needs a macOS host"}
+		return c
+	}
+	if dev := iosKept.take(udid); dev != nil {
+		// Still capturing since the last detach: the device did not
+		// re-enumerate, and nothing waits for it to be listed again.
+		c.dev = dev
+		logger.Info("capture %s: reusing the capture kept since the last detach", udid)
+		printSetupSuccess("Screen capture already running (kept since the last detach)")
 		return c
 	}
 	entry, ok, err := usbEntry(udid)
@@ -160,25 +255,36 @@ func (c *iosCapture) closeUnlessKept() {
 	}
 }
 
+// close ends the device's capture session, or keeps it running for the
+// next attach (keep).
 func (c *iosCapture) close() {
-	if c != nil && c.dev != nil {
-		c.dev.Close()
+	if c == nil || c.dev == nil {
+		return
 	}
+	if c.keep && iosKept.put(c.udid, c.dev) {
+		return
+	}
+	c.dev.Close()
 }
 
 // bind hands the capture to the WebDriverAgent driver and orders cleanup:
 // WebDriverAgent first, then the capture session (stopping it can
-// re-enumerate the device, and nothing is connected by then).
+// re-enumerate the device, and nothing is connected by then), which the
+// driver lets go of first so a kept session holds nothing of it.
 func (c *iosCapture) bind(driver core.Driver, cleanup func()) func() {
 	if c == nil {
 		return cleanup
 	}
-	if wd, ok := core.Unwrap(driver).(*wdadriver.Driver); ok {
+	wd, _ := core.Unwrap(driver).(*wdadriver.Driver)
+	if wd != nil {
 		wd.SetCapture(c.session(), c.err)
 	}
 	c.kept = true
 	return func() {
 		cleanup()
+		if wd != nil {
+			wd.SetCapture(nil, c.err)
+		}
 		c.close()
 	}
 }

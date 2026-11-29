@@ -38,6 +38,10 @@ type Driver struct {
 	capStop     func()
 	screen      capture.DriverCapture
 	captureLost atomic.Bool
+	// maestro-d: consecutive steps that could not reach WebDriverAgent
+	// (capture.go trackWDALost), counted apart from app deaths.
+	wdaLostCount   int
+	wdaLostFirstAt time.Time
 
 	// Parent context for element-finding operations (nil = context.Background())
 	ctx context.Context
@@ -469,6 +473,10 @@ func (d *Driver) trackCrashLoop(result *core.CommandResult) {
 	if result.Success {
 		// Any success resets the counter — the app is alive again.
 		d.appDeathCount = 0
+		d.wdaLostCount = 0 // maestro-d
+		return
+	}
+	if d.trackWDALost(result) { // maestro-d: an unreachable WebDriverAgent is not a crashing app (capture.go)
 		return
 	}
 	if !isAppDeathError(result) {

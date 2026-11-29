@@ -237,3 +237,76 @@ func TestSetCaptureReplaces(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A hub's failure: an iPhone's port forward lost its usbmux
+// device when another iPhone's capture stopped, and every step failed with
+// a reset connection. That is a lost WebDriverAgent, not an app crashing
+// on launch: the breaker names it, the step that trips it says so, and
+// later steps short-circuit with it.
+func TestTrackWDALost_NotACrashLoop(t *testing.T) {
+	d := &Driver{udid: "00008120-FIXTURE00000GRAY"}
+	reset := func() *core.CommandResult {
+		return &core.CommandResult{
+			Message: "Element not found",
+			Error: errors.New(`Get "http://localhost:9058/session/0C15/source": read tcp [::1]:56519->[::1]:9058: ` +
+				`read: connection reset by peer`),
+		}
+	}
+	var last *core.CommandResult
+	for i := 0; i < crashLoopThreshold; i++ {
+		last = reset()
+		d.trackCrashLoop(last)
+		if i < crashLoopThreshold-1 && d.crashAbortReason != "" {
+			t.Fatalf("tripped after %d", i+1)
+		}
+	}
+	if d.appDeathCount != 0 {
+		t.Fatalf("counted %d app deaths", d.appDeathCount)
+	}
+	for _, s := range []string{d.crashAbortReason, last.Message, last.Error.Error()} {
+		if !strings.Contains(s, WDALostMarker) || !strings.Contains(s, "re-enumerated") ||
+			!strings.Contains(s, d.udid) || strings.Contains(s, "crashing on launch") {
+			t.Fatalf("reason: %s", s)
+		}
+	}
+	next := d.Execute(&flow.PressKeyStep{Key: "home"})
+	if next.Success || !strings.HasPrefix(next.Message, "Aborting: "+WDALostMarker) {
+		t.Fatalf("next step: %s", next.Message)
+	}
+}
+
+// A typed dial error counts too, a lost capture names its hint, a success
+// resets the count, and real app deaths still trip the crash breaker.
+func TestTrackWDALost_Variants(t *testing.T) {
+	d := &Driver{}
+	d.captureLost.Store(true)
+	for i := 0; i < crashLoopThreshold; i++ {
+		d.trackCrashLoop(&core.CommandResult{Error: &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}})
+	}
+	if !strings.Contains(d.crashAbortReason, WDALostMarker) || !strings.Contains(d.crashAbortReason, captureLostHint) {
+		t.Fatalf("reason: %s", d.crashAbortReason)
+	}
+
+	d = &Driver{}
+	for i := 0; i < crashLoopThreshold-1; i++ {
+		d.trackCrashLoop(&core.CommandResult{Message: "post failed: connection refused"})
+	}
+	d.trackCrashLoop(&core.CommandResult{Success: true})
+	if d.wdaLostCount != 0 {
+		t.Fatalf("count after success: %d", d.wdaLostCount)
+	}
+	d.wdaLostFirstAt = time.Now().Add(-2 * crashLoopTimeWindow)
+	d.wdaLostCount = crashLoopThreshold - 1
+	d.trackCrashLoop(&core.CommandResult{Message: "connection refused"})
+	if d.wdaLostCount != 1 || d.crashAbortReason != "" {
+		t.Fatalf("window: count %d reason %q", d.wdaLostCount, d.crashAbortReason)
+	}
+
+	d = &Driver{}
+	for i := 0; i < crashLoopThreshold; i++ {
+		d.trackCrashLoop(&core.CommandResult{Message: "Application is not running"})
+	}
+	if !strings.Contains(d.crashAbortReason, "crashing on launch") || d.wdaLostCount != 0 {
+		t.Fatalf("app deaths: %q", d.crashAbortReason)
+	}
+}
