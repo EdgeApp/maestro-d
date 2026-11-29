@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fixed: The browser (`cdp`, `--platform web`) types emoji and other characters with no key. `inputText` into the focused element mapped every character to a go-rod key, and one without a key (`🎉`, `é`, `日`) crashed the step with `driver panic: key not defined`. It now types the characters that have a key (ASCII, a newline as Enter) as key presses and sends the rest through CDP `Input.insertText`, a multi-rune grapheme (a skin-toned emoji, a flag, a ZWJ sequence, a keycap, a letter with a combining accent) whole, so `inputText "Game day 🎉 12 👍🏽 🇺🇸"` leaves exactly that text. A panic left in `inputText` or `pressKey` now fails the step with `browser input failed: …` instead of crashing it. `inputText` with a selector already inserted its text and is unchanged.
 - fixed: Headless `chromium` on Linux x64 keeps a mouse's pointer and hover after a cross-site navigation. go-rod's Chromium 128 kept `--blink-settings` only on a tab's first site: after `openLink` or `openBrowser` to another origin, `(pointer: fine)`, `(any-pointer: fine)`, `(hover: hover)` and `(any-hover: hover)` all stopped matching and pages took their touch forms again. `chromium` now downloads Chromium 158 (snapshot 1727495) on Linux x64, once, beside the old one; Chromium 141 and later keep the settings. macOS, Windows, Linux arm64, `chrome` and a binary path are unchanged.
 
 ## 3.4.3 (2026-11-28)
