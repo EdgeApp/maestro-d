@@ -131,9 +131,9 @@ export interface AssertNotVisibleParams {
   waitUntilVisible?: boolean
   /** Tap point "x%, y%" */
   point?: string
-  /** Swipe start "x%, y%" */
+  /** Swipe start "x, y" in points or "x%, y%" */
   start?: string
-  /** Swipe end "x%, y%" */
+  /** Swipe end "x, y" in points or "x%, y%" */
   end?: string
   /** Tap repeat count */
   repeat?: number
@@ -231,9 +231,9 @@ export interface AssertVisibleParams {
   waitUntilVisible?: boolean
   /** Tap point "x%, y%" */
   point?: string
-  /** Swipe start "x%, y%" */
+  /** Swipe start "x, y" in points or "x%, y%" */
   start?: string
-  /** Swipe end "x%, y%" */
+  /** Swipe end "x, y" in points or "x%, y%" */
   end?: string
   /** Tap repeat count */
   repeat?: number
@@ -399,9 +399,9 @@ export interface CopyTextFromParams {
   waitUntilVisible?: boolean
   /** Tap point "x%, y%" */
   point?: string
-  /** Swipe start "x%, y%" */
+  /** Swipe start "x, y" in points or "x%, y%" */
   start?: string
-  /** Swipe end "x%, y%" */
+  /** Swipe end "x, y" in points or "x%, y%" */
   end?: string
   /** Tap repeat count */
   repeat?: number
@@ -483,9 +483,9 @@ export interface DoubleTapOnParams {
   waitUntilVisible?: boolean
   /** Tap point "x%, y%" */
   point?: string
-  /** Swipe start "x%, y%" */
+  /** Swipe start "x, y" in points or "x%, y%" */
   start?: string
-  /** Swipe end "x%, y%" */
+  /** Swipe end "x, y" in points or "x%, y%" */
   end?: string
   /** Tap repeat count */
   repeat?: number
@@ -700,9 +700,9 @@ export interface HoldOnParams {
   waitUntilVisible?: boolean
   /** Tap point "x%, y%" */
   point?: string
-  /** Swipe start "x%, y%" */
+  /** Swipe start "x, y" in points or "x%, y%" */
   start?: string
-  /** Swipe end "x%, y%" */
+  /** Swipe end "x, y" in points or "x%, y%" */
   end?: string
   /** Tap repeat count */
   repeat?: number
@@ -774,9 +774,9 @@ export interface HoverOnParams {
   waitUntilVisible?: boolean
   /** Tap point "x%, y%" */
   point?: string
-  /** Swipe start "x%, y%" */
+  /** Swipe start "x, y" in points or "x%, y%" */
   start?: string
-  /** Swipe end "x%, y%" */
+  /** Swipe end "x, y" in points or "x%, y%" */
   end?: string
   /** Tap repeat count */
   repeat?: number
@@ -909,9 +909,9 @@ export interface InputTextParams {
   waitUntilVisible?: boolean
   /** Tap point "x%, y%" */
   point?: string
-  /** Swipe start "x%, y%" */
+  /** Swipe start "x, y" in points or "x%, y%" */
   start?: string
-  /** Swipe end "x%, y%" */
+  /** Swipe end "x, y" in points or "x%, y%" */
   end?: string
   /** Tap repeat count */
   repeat?: number
@@ -1031,9 +1031,9 @@ export interface LongPressOnParams {
   waitUntilVisible?: boolean
   /** Tap point "x%, y%" */
   point?: string
-  /** Swipe start "x%, y%" */
+  /** Swipe start "x, y" in points or "x%, y%" */
   start?: string
-  /** Swipe end "x%, y%" */
+  /** Swipe end "x, y" in points or "x%, y%" */
   end?: string
   /** Tap repeat count */
   repeat?: number
@@ -1512,9 +1512,9 @@ export interface SwipeParams {
   platform?: string
   /** UP, DOWN, LEFT, RIGHT */
   direction?: string
-  /** "x%, y%" */
+  /** "x, y" in points (pixels on Android) or "x%, y%" of the screen; both values in one notation */
   start?: string
-  /** "x%, y%" */
+  /** "x, y" in points (pixels on Android) or "x%, y%" of the screen; both values in one notation */
   end?: string
   /** Absolute X start */
   startX?: number
@@ -1619,9 +1619,9 @@ export interface TapOnParams {
   waitUntilVisible?: boolean
   /** Tap point "x%, y%" */
   point?: string
-  /** Swipe start "x%, y%" */
+  /** Swipe start "x, y" in points or "x%, y%" */
   start?: string
-  /** Swipe end "x%, y%" */
+  /** Swipe end "x, y" in points or "x%, y%" */
   end?: string
   /** Tap repeat count */
   repeat?: number
@@ -1741,9 +1741,9 @@ export interface UploadFileParams {
   waitUntilVisible?: boolean
   /** Tap point "x%, y%" */
   point?: string
-  /** Swipe start "x%, y%" */
+  /** Swipe start "x, y" in points or "x%, y%" */
   start?: string
-  /** Swipe end "x%, y%" */
+  /** Swipe end "x, y" in points or "x%, y%" */
   end?: string
   /** Tap repeat count */
   repeat?: number

@@ -741,21 +741,13 @@ func (d *Driver) swipe(step *flow.SwipeStep) *core.CommandResult {
 
 	var fromX, fromY, toX, toY float64
 
-	// Handle coordinate-based swipe
-	if step.Start != "" && step.End != "" {
-		startX, startY, err := parsePercentageCoords(step.Start)
+	// Coordinate swipe: "x, y" is points, "x%, y%" is percent of the screen.
+	if step.Start != "" || step.End != "" {
+		sx, sy, ex, ey, err := core.SwipePointCoords(step.Start, step.End, width, height)
 		if err != nil {
-			return errorResult(err, "Invalid start coordinates")
+			return errorResult(err, "Invalid swipe coordinates")
 		}
-		endX, endY, err := parsePercentageCoords(step.End)
-		if err != nil {
-			return errorResult(err, "Invalid end coordinates")
-		}
-
-		fromX = float64(width) * startX
-		fromY = float64(height) * startY
-		toX = float64(width) * endX
-		toY = float64(height) * endY
+		fromX, fromY, toX, toY = float64(sx), float64(sy), float64(ex), float64(ey)
 	} else if step.StartX > 0 || step.StartY > 0 {
 		// Direct pixel coordinates
 		fromX = float64(step.StartX)

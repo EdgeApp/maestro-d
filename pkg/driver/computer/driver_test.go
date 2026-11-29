@@ -466,6 +466,14 @@ func TestExecute_SwipeDrags(t *testing.T) {
 		}
 	}
 	s.ResetEvents()
+	run(t, d, `swipe: {start: "150, 80", end: "150, 20"}`)
+	if p := pointerEvents(events(t, d, s)); p[0] != (rfbtest.Event{X: 150, Y: 80}) || p[len(p)-1] != (rfbtest.Event{X: 150, Y: 20}) {
+		t.Errorf("points %+v", p)
+	}
+	if got := run(t, d, `swipe: {start: "50%, 80", end: "150, 20"}`); !strings.Contains(got, "mixes percent and points") {
+		t.Errorf("mixed %q", got)
+	}
+	s.ResetEvents()
 	run(t, d, "swipe: {startX: 5, startY: 6, endX: 7, endY: 8}")
 	if p := pointerEvents(events(t, d, s)); p[0] != (rfbtest.Event{X: 5, Y: 6}) || p[len(p)-1] != (rfbtest.Event{X: 7, Y: 8}) {
 		t.Errorf("absolute %+v", p)

@@ -1205,7 +1205,7 @@ func isElementNotFoundError(err error) bool {
 }
 
 func (d *Driver) swipe(step *flow.SwipeStep) *core.CommandResult {
-	if step.Start != "" && step.End != "" {
+	if step.Start != "" || step.End != "" {
 		return d.swipeWithCoordinates(step.Start, step.End, step.Duration)
 	}
 
@@ -1349,20 +1349,11 @@ func (d *Driver) swipeWithCoordinates(start, end string, durationMs int) *core.C
 		return errorResult(err, fmt.Sprintf("Failed to get screen size: %v", err))
 	}
 
-	startXPct, startYPct, err := core.ParsePercentageCoords(start)
+	// "x, y" is pixels, "x%, y%" is percent of the screen.
+	startX, startY, endX, endY, err := core.SwipePointCoords(start, end, width, height)
 	if err != nil {
-		return errorResult(err, fmt.Sprintf("Invalid start coordinates: %v", err))
+		return errorResult(err, fmt.Sprintf("Invalid swipe coordinates: %v", err))
 	}
-
-	endXPct, endYPct, err := core.ParsePercentageCoords(end)
-	if err != nil {
-		return errorResult(err, fmt.Sprintf("Invalid end coordinates: %v", err))
-	}
-
-	startX := int(float64(width) * startXPct)
-	startY := int(float64(height) * startYPct)
-	endX := int(float64(width) * endXPct)
-	endY := int(float64(height) * endYPct)
 
 	return d.swipeWithAbsoluteCoords(startX, startY, endX, endY, durationMs)
 }

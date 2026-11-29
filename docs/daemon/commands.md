@@ -292,8 +292,8 @@ await m.assertNotVisible({ text: '<text>', … })
 | `retryTapIfNoChange` | `boolean` |  |
 | `waitUntilVisible` | `boolean` |  |
 | `point` | `string` | Tap point "x%, y%" |
-| `start` | `string` | Swipe start "x%, y%" |
-| `end` | `string` | Swipe end "x%, y%" |
+| `start` | `string` | Swipe start "x, y" in points or "x%, y%" |
+| `end` | `string` | Swipe end "x, y" in points or "x%, y%" |
 | `repeat` | `number` | Tap repeat count |
 | `delay` | `number` | Delay between repeats (ms) |
 | `waitToSettleTimeoutMs` | `number` | Wait for UI settle (ms) |
@@ -397,8 +397,8 @@ await m.assertVisible({ text: '<text>', … })
 | `retryTapIfNoChange` | `boolean` |  |
 | `waitUntilVisible` | `boolean` |  |
 | `point` | `string` | Tap point "x%, y%" |
-| `start` | `string` | Swipe start "x%, y%" |
-| `end` | `string` | Swipe end "x%, y%" |
+| `start` | `string` | Swipe start "x, y" in points or "x%, y%" |
+| `end` | `string` | Swipe end "x, y" in points or "x%, y%" |
 | `repeat` | `number` | Tap repeat count |
 | `delay` | `number` | Delay between repeats (ms) |
 | `waitToSettleTimeoutMs` | `number` | Wait for UI settle (ms) |
@@ -632,8 +632,8 @@ await m.copyTextFrom({ text: '<text>', … })
 | `retryTapIfNoChange` | `boolean` |  |
 | `waitUntilVisible` | `boolean` |  |
 | `point` | `string` | Tap point "x%, y%" |
-| `start` | `string` | Swipe start "x%, y%" |
-| `end` | `string` | Swipe end "x%, y%" |
+| `start` | `string` | Swipe start "x, y" in points or "x%, y%" |
+| `end` | `string` | Swipe end "x, y" in points or "x%, y%" |
 | `repeat` | `number` | Tap repeat count |
 | `delay` | `number` | Delay between repeats (ms) |
 | `waitToSettleTimeoutMs` | `number` | Wait for UI settle (ms) |
@@ -719,8 +719,8 @@ await m.doubleTapOn({ text: '<text>', … })
 | `retryTapIfNoChange` | `boolean` |  |
 | `waitUntilVisible` | `boolean` |  |
 | `point` | `string` | Tap point "x%, y%" |
-| `start` | `string` | Swipe start "x%, y%" |
-| `end` | `string` | Swipe end "x%, y%" |
+| `start` | `string` | Swipe start "x, y" in points or "x%, y%" |
+| `end` | `string` | Swipe end "x, y" in points or "x%, y%" |
 | `repeat` | `number` | Tap repeat count |
 | `delay` | `number` | Delay between repeats (ms) |
 | `waitToSettleTimeoutMs` | `number` | Wait for UI settle (ms) |
@@ -1026,8 +1026,8 @@ await m.holdOn({ text: '<text>', … })
 | `retryTapIfNoChange` | `boolean` |  |
 | `waitUntilVisible` | `boolean` |  |
 | `point` | `string` | Tap point "x%, y%" |
-| `start` | `string` | Swipe start "x%, y%" |
-| `end` | `string` | Swipe end "x%, y%" |
+| `start` | `string` | Swipe start "x, y" in points or "x%, y%" |
+| `end` | `string` | Swipe end "x, y" in points or "x%, y%" |
 | `repeat` | `number` | Tap repeat count |
 | `delay` | `number` | Delay between repeats (ms) |
 | `waitToSettleTimeoutMs` | `number` | Wait for UI settle (ms) |
@@ -1085,8 +1085,8 @@ await m.hoverOn({ text: '<text>', … })
 | `retryTapIfNoChange` | `boolean` |  |
 | `waitUntilVisible` | `boolean` |  |
 | `point` | `string` | Tap point "x%, y%" |
-| `start` | `string` | Swipe start "x%, y%" |
-| `end` | `string` | Swipe end "x%, y%" |
+| `start` | `string` | Swipe start "x, y" in points or "x%, y%" |
+| `end` | `string` | Swipe end "x, y" in points or "x%, y%" |
 | `repeat` | `number` | Tap repeat count |
 | `delay` | `number` | Delay between repeats (ms) |
 | `waitToSettleTimeoutMs` | `number` | Wait for UI settle (ms) |
@@ -1247,8 +1247,8 @@ await m.inputText({ text: '<text>', … })
 | `retryTapIfNoChange` | `boolean` |  |
 | `waitUntilVisible` | `boolean` |  |
 | `point` | `string` | Tap point "x%, y%" |
-| `start` | `string` | Swipe start "x%, y%" |
-| `end` | `string` | Swipe end "x%, y%" |
+| `start` | `string` | Swipe start "x, y" in points or "x%, y%" |
+| `end` | `string` | Swipe end "x, y" in points or "x%, y%" |
 | `repeat` | `number` | Tap repeat count |
 | `delay` | `number` | Delay between repeats (ms) |
 | `waitToSettleTimeoutMs` | `number` | Wait for UI settle (ms) |
@@ -1393,8 +1393,8 @@ await m.longPressOn({ text: '<text>', … })
 | `retryTapIfNoChange` | `boolean` |  |
 | `waitUntilVisible` | `boolean` |  |
 | `point` | `string` | Tap point "x%, y%" |
-| `start` | `string` | Swipe start "x%, y%" |
-| `end` | `string` | Swipe end "x%, y%" |
+| `start` | `string` | Swipe start "x, y" in points or "x%, y%" |
+| `end` | `string` | Swipe end "x, y" in points or "x%, y%" |
 | `repeat` | `number` | Tap repeat count |
 | `delay` | `number` | Delay between repeats (ms) |
 | `waitToSettleTimeoutMs` | `number` | Wait for UI settle (ms) |
@@ -2215,8 +2215,8 @@ await m.swipe({ direction: '<direction>', … })
 | `timeout` | `number` |  |
 | `platform` | `string` | Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). |
 | `direction` | `string` | UP, DOWN, LEFT, RIGHT |
-| `start` | `string` | "x%, y%" |
-| `end` | `string` | "x%, y%" |
+| `start` | `string` | "x, y" in points (pixels on Android) or "x%, y%" of the screen; both values in one notation |
+| `end` | `string` | "x, y" in points (pixels on Android) or "x%, y%" of the screen; both values in one notation |
 | `startX` | `number` | Absolute X start |
 | `startY` | `number` | Absolute Y start |
 | `endX` | `number` | Absolute X end |
@@ -2323,8 +2323,8 @@ await m.tapOn({ text: '<text>', … })
 | `retryTapIfNoChange` | `boolean` |  |
 | `waitUntilVisible` | `boolean` |  |
 | `point` | `string` | Tap point "x%, y%" |
-| `start` | `string` | Swipe start "x%, y%" |
-| `end` | `string` | Swipe end "x%, y%" |
+| `start` | `string` | Swipe start "x, y" in points or "x%, y%" |
+| `end` | `string` | Swipe end "x, y" in points or "x%, y%" |
 | `repeat` | `number` | Tap repeat count |
 | `delay` | `number` | Delay between repeats (ms) |
 | `waitToSettleTimeoutMs` | `number` | Wait for UI settle (ms) |
@@ -2463,8 +2463,8 @@ await m.uploadFile({ … })
 | `retryTapIfNoChange` | `boolean` |  |
 | `waitUntilVisible` | `boolean` |  |
 | `point` | `string` | Tap point "x%, y%" |
-| `start` | `string` | Swipe start "x%, y%" |
-| `end` | `string` | Swipe end "x%, y%" |
+| `start` | `string` | Swipe start "x, y" in points or "x%, y%" |
+| `end` | `string` | Swipe end "x, y" in points or "x%, y%" |
 | `repeat` | `number` | Tap repeat count |
 | `delay` | `number` | Delay between repeats (ms) |
 | `waitToSettleTimeoutMs` | `number` | Wait for UI settle (ms) |

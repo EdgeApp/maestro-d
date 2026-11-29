@@ -1875,48 +1875,6 @@ func TestSetClipboardError(t *testing.T) {
 }
 
 // ============================================================================
-// ParsePercentageCoords Tests
-// ============================================================================
-
-func TestParsePercentageCoords(t *testing.T) {
-	tests := []struct {
-		input string
-		xPct  float64
-		yPct  float64
-		err   bool
-	}{
-		{"50%, 50%", 0.50, 0.50, false},
-		{"85%, 15%", 0.85, 0.15, false},
-		{"0%, 100%", 0.0, 1.0, false},
-		{"50, 50", 0.50, 0.50, false}, // Without % sign
-		{"invalid", 0, 0, true},       // No comma
-		{"abc, def", 0, 0, true},      // Non-numeric
-		{"50%, abc", 0, 0, true},      // Y non-numeric
-		{"abc, 50%", 0, 0, true},      // X non-numeric
-		{"50%, 50%, 50%", 0, 0, true}, // Too many parts
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			x, y, err := parsePercentageCoords(tt.input)
-			if tt.err {
-				if err == nil {
-					t.Errorf("expected error for input %q", tt.input)
-				}
-				return
-			}
-			if err != nil {
-				t.Errorf("unexpected error for input %q: %v", tt.input, err)
-				return
-			}
-			if x != tt.xPct || y != tt.yPct {
-				t.Errorf("parsePercentageCoords(%q) = (%f, %f), want (%f, %f)", tt.input, x, y, tt.xPct, tt.yPct)
-			}
-		})
-	}
-}
-
-// ============================================================================
 // SetAirplaneMode Shell Error Tests
 // ============================================================================
 

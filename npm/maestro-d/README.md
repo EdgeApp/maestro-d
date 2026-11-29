@@ -153,6 +153,7 @@ await dev.tapOn({ text: 'Login', timeout: 5000, optional: true })
 
 await dev.launchApp({ appId: 'co.edgesecure.app', clearState: true })
 await dev.swipe({ direction: 'UP', duration: 400 })
+await dev.swipe({ start: '290, 713', end: '290, 300' }) // points; '50%, 85%' is percent
 await dev.assertVisible({ id: 'balance', timeout: 10_000 })
 ```
 

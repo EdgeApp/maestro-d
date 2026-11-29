@@ -28,6 +28,12 @@ func tvSwipeCoordinates(s *flow.SwipeStep) ([4]float64, error) {
 		if s.Start == "" || s.End == "" {
 			return p, fmt.Errorf("TV swipe requires both start and end")
 		}
+		// The remote's touchpad has no pixels, so "x, y" points cannot apply.
+		for _, v := range []string{s.Start, s.End} {
+			if !isPercentPoint(v) {
+				return p, fmt.Errorf("TV swipe start/end must be touchpad percentages \"x%%, y%%\", got %q", v)
+			}
+		}
 		x, y, err := parsePercentageCoords(s.Start)
 		if err != nil {
 			return p, err
@@ -244,4 +250,13 @@ func (d *Driver) pressTVButton(button string) error {
 	ctx, cancel := context.WithTimeout(d.parentContext(), 30*time.Second)
 	defer cancel()
 	return d.remoteCommand(ctx, []string{"press", button})
+}
+
+// isPercentPoint reports whether both halves of "x, y" end in '%'.
+func isPercentPoint(v string) bool {
+	parts := strings.Split(v, ",")
+	if len(parts) != 2 {
+		return false
+	}
+	return strings.HasSuffix(strings.TrimSpace(parts[0]), "%") && strings.HasSuffix(strings.TrimSpace(parts[1]), "%")
 }

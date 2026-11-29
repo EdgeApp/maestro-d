@@ -262,8 +262,8 @@ type SwipeStep struct {
 	BaseStep              `yaml:",inline"`
 	Direction             string    `yaml:"direction"` // UP, DOWN, LEFT, RIGHT
 	Selector              *Selector `yaml:"-"`
-	Start                 string    `yaml:"start"`    // "x%, y%"
-	End                   string    `yaml:"end"`      // "x%, y%"
+	Start                 string    `yaml:"start"`    // "x, y" in points (pixels on Android) or "x%, y%" of the screen; both values in one notation
+	End                   string    `yaml:"end"`      // "x, y" in points (pixels on Android) or "x%, y%" of the screen; both values in one notation
 	StartX                int       `yaml:"startX"`   // Absolute X start
 	StartY                int       `yaml:"startY"`   // Absolute Y start
 	EndX                  int       `yaml:"endX"`     // Absolute X end

@@ -63,8 +63,8 @@ type Selector struct {
 	RetryTapIfNoChange    *bool  `yaml:"retryTapIfNoChange"`
 	WaitUntilVisible      *bool  `yaml:"waitUntilVisible"`
 	Point                 string `yaml:"point"`                 // Tap point "x%, y%"
-	Start                 string `yaml:"start"`                 // Swipe start "x%, y%"
-	End                   string `yaml:"end"`                   // Swipe end "x%, y%"
+	Start                 string `yaml:"start"`                 // Swipe start "x, y" in points or "x%, y%"
+	End                   string `yaml:"end"`                   // Swipe end "x, y" in points or "x%, y%"
 	Repeat                int    `yaml:"repeat"`                // Tap repeat count
 	Delay                 int    `yaml:"delay"`                 // Delay between repeats (ms)
 	WaitToSettleTimeoutMs int    `yaml:"waitToSettleTimeoutMs"` // Wait for UI settle (ms)

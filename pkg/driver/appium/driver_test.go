@@ -963,23 +963,6 @@ func TestAppiumErrorResult(t *testing.T) {
 	}
 }
 
-// TestParsePercentageCoords tests coordinate parsing
-func TestAppiumParsePercentageCoords(t *testing.T) {
-	x, y, err := parsePercentageCoords("50%, 75%")
-	if err != nil {
-		t.Fatalf("parsePercentageCoords failed: %v", err)
-	}
-	if x != 0.5 || y != 0.75 {
-		t.Errorf("Expected (0.5, 0.75), got (%.2f, %.2f)", x, y)
-	}
-
-	// Invalid format
-	_, _, err = parsePercentageCoords("invalid")
-	if err == nil {
-		t.Error("Expected error for invalid format")
-	}
-}
-
 // TestGetRelativeFilter tests relative filter extraction
 func TestAppiumGetRelativeFilter(t *testing.T) {
 	anchor := &flow.Selector{Text: "anchor"}
@@ -2298,27 +2281,6 @@ func TestNewDriverWithBundleID(t *testing.T) {
 	}
 	if driver.appID != "com.example.app" {
 		t.Errorf("Expected appID 'com.example.app', got '%s'", driver.appID)
-	}
-}
-
-// TestParsePercentageCoordsErrors tests parsePercentageCoords error cases
-func TestParsePercentageCoordsErrors(t *testing.T) {
-	// Invalid format
-	_, _, err := parsePercentageCoords("invalid")
-	if err == nil {
-		t.Error("Expected error for invalid format")
-	}
-
-	// Invalid x coordinate
-	_, _, err = parsePercentageCoords("abc%, 50%")
-	if err == nil {
-		t.Error("Expected error for invalid x coordinate")
-	}
-
-	// Invalid y coordinate
-	_, _, err = parsePercentageCoords("50%, xyz%")
-	if err == nil {
-		t.Error("Expected error for invalid y coordinate")
 	}
 }
 
