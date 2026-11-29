@@ -50,3 +50,29 @@ func TestNewSessionFailsWhenSessionCannotBeCreated(t *testing.T) {
 		t.Fatalf("error %q does not carry the driver's reason", err)
 	}
 }
+
+// expectingDriver is ensuringDriver plus core.ExpectedAppSetter.
+type expectingDriver struct {
+	ensuringDriver
+	expected []string
+}
+
+func (d *expectingDriver) SetExpectedApp(bundleID string) {
+	d.expected = append(d.expected, bundleID)
+}
+
+func TestNewSessionNamesExpectedApp(t *testing.T) {
+	drv := &expectingDriver{ensuringDriver: ensuringDriver{Driver: mock.New(mock.Config{})}}
+	s, err := NewSession(context.Background(), drv, RunnerConfig{OutputDir: t.TempDir()},
+		SessionConfig{AppID: "com.example.app"})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	defer s.Close()
+	if len(drv.calls) != 1 || drv.calls[0] != "" {
+		t.Fatalf("EnsureSession calls = %v, want one with no app", drv.calls)
+	}
+	if len(drv.expected) != 1 || drv.expected[0] != "com.example.app" {
+		t.Fatalf("SetExpectedApp calls = %v, want [com.example.app]", drv.expected)
+	}
+}
