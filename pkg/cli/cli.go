@@ -11,7 +11,7 @@ import (
 
 // Build info — set at build time via -ldflags.
 var (
-	Version   = "3.4.4"
+	Version   = "3.4.5"
 	Commit    = "unknown"
 	BuildDate = "unknown"
 )
