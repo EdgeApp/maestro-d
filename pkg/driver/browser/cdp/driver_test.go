@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,8 @@ import (
 	"github.com/devicelab-dev/maestro-runner/pkg/core"
 	"github.com/devicelab-dev/maestro-runner/pkg/flow"
 	"github.com/go-rod/rod/lib/input"
+	"github.com/go-rod/rod/lib/launcher"
+	"github.com/go-rod/rod/lib/launcher/flags"
 	"github.com/go-rod/rod/lib/proto"
 )
 
@@ -866,6 +869,83 @@ func TestHeadlessFinePointer(t *testing.T) {
 	}
 	if result.Data != "true" {
 		t.Errorf("expected a fine pointer that hovers, got %v", result.Data)
+	}
+}
+
+// TestHeadlessFinePointerAcrossSites verifies the page keeps a mouse's
+// pointer and hover after a cross-site navigation in the same tab (here
+// 127.0.0.1 to localhost), as after openLink to another origin. Chromium 128,
+// go-rod's own download, kept them only on the first site.
+func TestHeadlessFinePointerAcrossSites(t *testing.T) {
+	ts := newTestServer()
+	defer ts.Close()
+
+	d := newTestDriver(t, ts.URL)
+	defer d.Close()
+
+	if runtime.GOOS == "linux" && runtime.GOARCH == "amd64" {
+		want := fmt.Sprintf("chromium-%d", linuxChromiumRevision)
+		if bin := d.launcher.Get(flags.Bin); !strings.Contains(bin, want) {
+			t.Errorf("expected Chromium from %s, got %q", want, bin)
+		}
+	}
+
+	const media = `return ['(pointer: fine)', '(any-pointer: fine)', '(hover: hover)', '(any-hover: hover)']` +
+		`.filter(q => !matchMedia(q).matches).join(', ') || 'all'`
+	check := func(where string) {
+		t.Helper()
+		result := d.Execute(&flow.EvalBrowserScriptStep{
+			BaseStep: flow.BaseStep{StepType: flow.StepEvalBrowserScript},
+			Script:   media,
+		})
+		if !result.Success {
+			t.Fatalf("%s: expected success, got error: %v", where, result.Error)
+		}
+		if result.Data != "all" {
+			t.Errorf("%s: these media queries do not match: %v", where, result.Data)
+		}
+	}
+	check("first site")
+
+	otherSite := strings.Replace(ts.URL, "127.0.0.1", "localhost", 1) + "/other"
+	result := d.Execute(&flow.OpenLinkStep{
+		BaseStep: flow.BaseStep{StepType: flow.StepOpenLink},
+		Link:     otherSite,
+	})
+	if !result.Success {
+		t.Fatalf("openLink %s: %v", otherSite, result.Error)
+	}
+	check("after a cross-site navigation")
+}
+
+// TestChromiumRevision verifies "chromium" downloads Chromium 158 on Linux
+// x64 and go-rod's pin elsewhere.
+func TestChromiumRevision(t *testing.T) {
+	cases := []struct {
+		goos, goarch string
+		want         int
+	}{
+		{"linux", "amd64", linuxChromiumRevision},
+		{"linux", "arm64", launcher.RevisionDefault},
+		{"darwin", "arm64", launcher.RevisionDefault},
+		{"darwin", "amd64", launcher.RevisionDefault},
+		{"windows", "amd64", launcher.RevisionDefault},
+	}
+	for _, c := range cases {
+		if got := chromiumRevision(c.goos, c.goarch); got != c.want {
+			t.Errorf("chromiumRevision(%s, %s) = %d, want %d", c.goos, c.goarch, got, c.want)
+		}
+	}
+	if linuxChromiumRevision <= launcher.RevisionDefault {
+		t.Errorf("linuxChromiumRevision %d is not newer than go-rod's %d", linuxChromiumRevision, launcher.RevisionDefault)
+	}
+
+	b := chromiumDownload()
+	if b.RootDir != launcher.DefaultBrowserDir {
+		t.Errorf("download dir %q, want %q", b.RootDir, launcher.DefaultBrowserDir)
+	}
+	if want := chromiumRevision(runtime.GOOS, runtime.GOARCH); b.Revision != want {
+		t.Errorf("download revision %d, want %d", b.Revision, want)
 	}
 }
 
