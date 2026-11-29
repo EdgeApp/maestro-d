@@ -289,6 +289,19 @@ func (s *Session) Close() {
 	}
 }
 
+// EndSubscribers ends every current subscriber with ErrClosed and leaves
+// the source running, so a session kept between two owners (a physical
+// iPhone's capture kept across attachments) hands the next one no stream
+// or recording of the last.
+func (s *Session) EndSubscribers() {
+	s.mu.Lock()
+	for sub := range s.subs {
+		s.dropLocked(sub, ErrClosed)
+	}
+	s.mu.Unlock()
+	s.flush()
+}
+
 // startLocked starts a new Run. A previous Run that is still returning is
 // waited for first, so two never overlap on one device.
 func (s *Session) startLocked(opts Options) {

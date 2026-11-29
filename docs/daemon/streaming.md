@@ -407,7 +407,18 @@ order is:
    wait until usbmuxd lists it again, and at least 1.5 s.
 3. Install the app, build and start WebDriverAgent, as before.
 
-Detaching stops WebDriverAgent first, then the device's capture.
+Detaching stops WebDriverAgent first. The daemon then keeps the device's
+capture running, with no streams or recording on it, and the next attach
+of the device in the same daemon reuses it: that attach skips steps 1 and
+2 and logs "capture <udid>: reusing the capture kept since the last
+detach". Stopping one iPhone's capture stream can drop the *other* USB
+iPhones on the Mac off usbmux (on one hub Mac, stopping one iPhone's stream was
+followed 40 ms later by another iPhone's detach and its WebDriverAgent's
+"Failed connecting to service, error code:2"), so neither a release nor a
+re-attach stops or starts one. A kept capture ends when it is lost (the
+device was unplugged; the daemon logs "the kept capture ended") or when the
+daemon exits. `maestro-d test` still stops its captures at the end of the
+run.
 
 A capture that fails never fails the attach: the device attaches, the
 `device.capture` event says `unavailable` with the reason, and streams
@@ -417,6 +428,14 @@ WebDriverAgent's connection is gone too: `device.capture` says `lost`,
 steps that fail with a network error add "the iPhone re-enumerated when
 screen capture stopped; detach and attach again", and there is no
 automatic recovery. Detach and attach again.
+
+Whatever dropped it, a WebDriverAgent that stops answering is not taken
+for a crashing app: four steps that fail with a network error within 6 s
+end the driver with "Aborting: WebDriverAgent connection lost: WebDriverAgent
+on <udid> stopped answering …", on that step and every later one, where
+app deaths ("application is not running") still end it with "the app under
+test appears to be crashing on launch". A runner that sees "WebDriverAgent
+connection lost" can detach, attach and retry.
 
 Capture is skipped, and `Capture`/streams answer why, for a simulator
 (`simulator`), a TV (`unsupported-platform`), a device usbmuxd lists only

@@ -583,6 +583,10 @@ type RunConfig struct {
 	// capture at attach (ios_capture.go). The daemon's attach always sets
 	// it; `maestro-d test` only when it records.
 	ScreenCapture bool
+	// maestro-d: KeepScreenCapture keeps that capture running after the
+	// driver's cleanup, for the next attach of the device in this process
+	// to reuse (ios_capture.go). The daemon's attach sets it.
+	KeepScreenCapture bool
 
 	// Record captures a screen recording of every flow (--record / --video).
 	Record bool

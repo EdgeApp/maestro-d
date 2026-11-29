@@ -122,6 +122,9 @@ func attachToRunConfig(id string, cfg daemon.AttachConfig) *RunConfig {
 		// An attached device streams and records: a physical iPhone's
 		// capture starts before WebDriverAgent (ios_capture.go).
 		ScreenCapture: true,
+		// Stopping an iPhone's capture can re-enumerate the other USB
+		// iPhones on the Mac, so the capture outlives the attachment.
+		KeepScreenCapture: true,
 	}
 	if rc.AppiumURL == "" {
 		rc.AppiumURL = "http://127.0.0.1:4723"

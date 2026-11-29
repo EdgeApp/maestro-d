@@ -14,10 +14,12 @@ package wda
 import (
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"regexp"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/devicelab-dev/maestro-runner/pkg/capture"
 	"github.com/devicelab-dev/maestro-runner/pkg/core"
@@ -107,6 +109,58 @@ func (d *Driver) addCaptureLostHint(result *core.CommandResult) {
 	} else {
 		result.Error = errors.New(captureLostHint)
 	}
+}
+
+// WDALostMarker starts the abort reason of a driver whose WebDriverAgent
+// stopped answering, so runners can tell it from a crashing app and retry
+// on a fresh attach.
+const WDALostMarker = "WebDriverAgent connection lost"
+
+// trackWDALost counts a step that failed because WebDriverAgent could not
+// be reached (a network error against its port forward) and reports
+// whether it was one. An app that dies leaves WebDriverAgent answering
+// ("application is not running"), so these never count toward the
+// crash-on-launch breaker; crashLoopThreshold of them within
+// crashLoopTimeWindow abort the driver with WDALostMarker instead.
+func (d *Driver) trackWDALost(result *core.CommandResult) bool {
+	if result == nil || result.Success || !isNetworkError(result) {
+		return false
+	}
+	now := time.Now()
+	if d.wdaLostCount == 0 || now.Sub(d.wdaLostFirstAt) > crashLoopTimeWindow {
+		d.wdaLostFirstAt, d.wdaLostCount = now, 1
+		return true
+	}
+	d.wdaLostCount++
+	if d.wdaLostCount >= crashLoopThreshold {
+		d.crashAbortReason = wdaLostReason(d.udid, d.wdaLostCount, now.Sub(d.wdaLostFirstAt), d.captureLost.Load())
+		log.Printf("[wda] %s", d.crashAbortReason)
+		// The step that trips it says so too, not only the ones after.
+		result.Message = strings.TrimSpace(result.Message + " " + d.crashAbortReason)
+		if result.Error != nil {
+			result.Error = fmt.Errorf("%w: %s", result.Error, d.crashAbortReason)
+		} else {
+			result.Error = errors.New(d.crashAbortReason)
+		}
+	}
+	return true
+}
+
+// wdaLostReason says why every later step fails: WebDriverAgent is gone,
+// most likely because the device re-enumerated on USB.
+func wdaLostReason(udid string, n int, over time.Duration, captureLost bool) string {
+	device := "the device"
+	if udid != "" {
+		device = udid
+	}
+	cause := "the device dropped off USB and came back (it re-enumerated: on a Mac with several USB iPhones, " +
+		"starting or stopping another iPhone's screen capture can do this), or WebDriverAgent exited"
+	if captureLost {
+		cause = captureLostHint
+	}
+	return fmt.Sprintf("Aborting: %s: WebDriverAgent on %s stopped answering (%d connection errors in %.1fs). "+
+		"Likely cause: %s. The app under test is not the cause. Detach and attach the device again, then retry.",
+		WDALostMarker, device, n, over.Seconds(), cause)
 }
 
 // networkSignals are the texts of the errors a dead WebDriverAgent
