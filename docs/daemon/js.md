@@ -210,8 +210,12 @@ appId, intervalMs, durationMs, count, min, max, mean, samples}`), and
 `assertWithAI(assertion)` and `assertNoDefectsWithAI()` give
 `AICheckResult` (`{verdict, confidence, model, escalations, observed,
 costUsd}`): every verdict resolves, so read `data.verdict` rather than
-catching. `setStatusBar({mode: 'demo'})` rejects with `UNSUPPORTED` on a
-physical iPhone or iPad; `device.supportsStatusBar()` (or the exported
+catching. On the browser, `javascriptDialog()` gives
+`JavascriptDialogResult` (`{type, message, defaultPrompt, url}`) for the
+dialog open on the current tab, and `answerJavascriptDialog({accept,
+promptText})` (or `'accept'`, `'dismiss'`) answers it; other devices reject
+both with `UNSUPPORTED`. `setStatusBar({mode: 'demo'})` rejects with
+`UNSUPPORTED` on a physical iPhone or iPad; `device.supportsStatusBar()` (or the exported
 `supportsStatusBar(info)`) tells ahead, so a rig can mask the status bar
 there instead.
 

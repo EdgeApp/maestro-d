@@ -855,6 +855,10 @@ func (se *ScriptEngine) ExpandStep(step flow.Step) {
 		s.Point = se.ExpandVariables(s.Point)
 	case *flow.ScrollAtStep: // maestro-d
 		s.Point = se.ExpandVariables(s.Point)
+	case *flow.JavascriptDialogStep: // maestro-d: the browser's dialogs
+		s.DialogType = se.ExpandVariables(s.DialogType)
+	case *flow.AnswerJavascriptDialogStep: // maestro-d
+		s.PromptText = se.ExpandVariables(s.PromptText)
 	}
 	se.policyStep(step) // maestro-d: caller policy, hook 1
 }

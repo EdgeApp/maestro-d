@@ -632,6 +632,22 @@ export interface KeyboardVisibleResult {
   visible: boolean
 }
 
+/**
+ * What `javascriptDialog` answers, in the step's `data`, about the dialog
+ * open on the browser's current tab (`answerJavascriptDialog` answers the
+ * same, about the dialog it answered). Browser only: other devices reject
+ * both commands with `UNSUPPORTED`.
+ */
+export interface JavascriptDialogResult {
+  type: 'alert' | 'confirm' | 'prompt' | 'beforeunload'
+  /** The page's text for the dialog; a beforeunload warning's is Chrome's own, usually empty. */
+  message: string
+  /** The text a prompt starts with. */
+  defaultPrompt: string
+  /** The page that opened it. */
+  url: string
+}
+
 /** What `startSampler` answers, in the step's `data`. */
 export interface SamplerStarted {
   kind: 'cpu' | 'memory' | 'frames'

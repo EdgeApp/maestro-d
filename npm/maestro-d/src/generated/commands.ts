@@ -21,6 +21,19 @@ export interface AddMediaParams {
   files?: string[]
 }
 
+/** Accepts (accept: true) or dismisses (accept: false) the JavaScript dialog open on the current browser tab, typing promptText into a prompt first; the bare form is accept or dismiss. Accepting a beforeunload warning lets the navigation that raised it finish, and the step waits for that page to load; dismissing it keeps the page. It fails when no dialog is open, and when promptText is given for a dialog that is not a prompt. The browser (cdp) only; other drivers answer UNSUPPORTED. */
+export interface AnswerJavascriptDialogParams {
+  optional?: boolean
+  label?: string
+  timeout?: number
+  /** Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). */
+  platform?: string
+  /** true to accept (OK, Leave), false to dismiss (Cancel, Stay) */
+  accept?: boolean
+  /** The text a prompt answers with (a prompt only) */
+  promptText?: string
+}
+
 /** Asserts a condition. Uses a custom UnmarshalYAML because both BaseStep and Condition have a "timeout" yaml tag — Condition.Timeout is the semantically correct one here (controls how long to wait for visible/notVisible condition checks). */
 export interface AssertConditionParams {
   visible?: Selector
@@ -921,6 +934,19 @@ export interface InputTextParams {
   waitToSettleTimeoutMs?: number
 }
 
+/** Reads the JavaScript dialog open on the current browser tab, waiting up to timeout (default 2000 ms) for one to open, as data {type, message, defaultPrompt, url}; type is alert, confirm, prompt or beforeunload. It fails when none opens, or when type: names another kind. A dialog stays open for this step while no other step runs, and while openLink, openBrowser, launchApp or back navigates (a beforeunload warning: the navigation waits for answerJavascriptDialog); any other step accepts it first. The browser (cdp) only; other drivers answer UNSUPPORTED. */
+export interface JavascriptDialogParams {
+  optional?: boolean
+  label?: string
+  timeout?: number
+  /** Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). */
+  platform?: string
+  /** The kind the dialog must be: alert, confirm, prompt or beforeunload (default any) */
+  type?: string
+  /** Variable that receives the dialog as JSON */
+  output?: string
+}
+
 /** Reports whether the software keyboard is on screen, as data {visible}, on Android (uiautomator2 and devicelab drivers) and iOS (WebDriverAgent). */
 export interface KeyboardVisibleParams {
   optional?: boolean
@@ -1818,6 +1844,7 @@ export interface CommandSpec {
 export const COMMANDS = {
   acceptAlert: { name: 'acceptAlert', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Accepts a system alert dialog (taps Allow/OK).' },
   addMedia: { name: 'addMedia', scalar: null, bareField: 'files', valueLess: false, compound: false, doc: 'Adds media files: images and video to the photo library, and on Android audio (mp3, m4a, aac, wav, ogg, flac) to the music library.', files: { files: { kind: 'path' } } },
+  answerJavascriptDialog: { name: 'answerJavascriptDialog', scalar: 'accept', bareField: 'accept', valueLess: false, compound: false, doc: 'Accepts (accept: true) or dismisses (accept: false) the JavaScript dialog open on the current browser tab, typing promptText into a prompt first; the bare form is accept or dismiss. Accepting a beforeunload warning lets the navigation that raised it finish, and the step waits for that page to load; dismissing it keeps the page. It fails when no dialog is open, and when promptText is given for a dialog that is not a prompt. The browser (cdp) only; other drivers answer UNSUPPORTED.' },
   assertCondition: { name: 'assertCondition', scalar: null, bareField: null, valueLess: false, compound: false, doc: 'Asserts a condition. Uses a custom UnmarshalYAML because both BaseStep and Condition have a "timeout" yaml tag — Condition.Timeout is the semantically correct one here (controls how long to wait for visible/notVisible condition checks).' },
   assertDarkMode: { name: 'assertDarkMode', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Asserts the system UI is currently in dark appearance.' },
   assertLightMode: { name: 'assertLightMode', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Asserts the system UI is currently in light appearance.' },
@@ -1860,6 +1887,7 @@ export const COMMANDS = {
   inputRandomPersonName: { name: 'inputRandomPersonName', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Generates random input.' },
   inputRandomText: { name: 'inputRandomText', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Generates random input.' },
   inputText: { name: 'inputText', scalar: 'text', bareField: 'text', valueLess: false, compound: false, doc: 'Inputs text.' },
+  javascriptDialog: { name: 'javascriptDialog', scalar: 'type', bareField: 'type', valueLess: false, compound: false, doc: 'Reads the JavaScript dialog open on the current browser tab, waiting up to timeout (default 2000 ms) for one to open, as data {type, message, defaultPrompt, url}; type is alert, confirm, prompt or beforeunload. It fails when none opens, or when type: names another kind. A dialog stays open for this step while no other step runs, and while openLink, openBrowser, launchApp or back navigates (a beforeunload warning: the navigation waits for answerJavascriptDialog); any other step accepts it first. The browser (cdp) only; other drivers answer UNSUPPORTED.' },
   keyboardVisible: { name: 'keyboardVisible', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Reports whether the software keyboard is on screen, as data {visible}, on Android (uiautomator2 and devicelab drivers) and iOS (WebDriverAgent).' },
   killApp: { name: 'killApp', scalar: 'appId', bareField: 'appId', valueLess: false, compound: false, doc: 'Kills an app.' },
   launchApp: { name: 'launchApp', scalar: 'appId', bareField: 'appId', valueLess: false, compound: false, doc: 'Launches an app.' },
@@ -1922,6 +1950,7 @@ export type CommandName = keyof typeof COMMANDS
 export interface CommandParams {
   acceptAlert: AcceptAlertParams
   addMedia: AddMediaParams
+  answerJavascriptDialog: AnswerJavascriptDialogParams
   assertCondition: AssertConditionParams
   assertDarkMode: AssertDarkModeParams
   assertLightMode: AssertLightModeParams
@@ -1964,6 +1993,7 @@ export interface CommandParams {
   inputRandomPersonName: InputRandomPersonNameParams
   inputRandomText: InputRandomTextParams
   inputText: InputTextParams
+  javascriptDialog: JavascriptDialogParams
   keyboardVisible: KeyboardVisibleParams
   killApp: KillAppParams
   launchApp: LaunchAppParams

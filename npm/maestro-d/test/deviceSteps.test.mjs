@@ -230,6 +230,25 @@ describe('device step data', () => {
   })
 })
 
+describe('JavaScript dialogs', () => {
+  test('javascriptDialog returns the dialog, answerJavascriptDialog sends accept and promptText', async () => {
+    const md = await connect()
+    const dev = await md.attach({ device: 'mock-1' })
+    const dialog = { type: 'beforeunload', message: '', defaultPrompt: '', url: 'https://app.example.test/board' }
+    answers.javascriptDialog = { data: dialog }
+    assert.deepEqual((await dev.javascriptDialog('beforeunload')).data, dialog)
+    await dev.javascriptDialog({ timeout: 500 })
+    await dev.answerJavascriptDialog('dismiss')
+    await dev.answerJavascriptDialog({ accept: true, promptText: 'Grace' })
+    const sent = (name) => requests.filter((r) => r.url.endsWith(`/commands/${name}`)).map((r) => r.body)
+    assert.deepEqual(sent('javascriptDialog'), ['beforeunload', { timeout: 500 }])
+    assert.deepEqual(sent('answerJavascriptDialog'), ['dismiss', { accept: true, promptText: 'Grace' }])
+    answers.answerJavascriptDialog = { status: 501, exitCode: 6, error: { code: 'UNSUPPORTED', message: 'answerJavascriptDialog: the android driver has no JavaScript dialogs; only the browser does' } }
+    await assert.rejects(() => dev.answerJavascriptDialog('accept'), (err) => isMaestroError(err, 'UNSUPPORTED'))
+    md.close()
+  })
+})
+
 describe('createDevice hub', () => {
   test('an Android create names its hub beside the spec, as iOS does', async () => {
     const md = await connect()
