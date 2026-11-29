@@ -3367,6 +3367,33 @@ func TestLooksLikeRegex(t *testing.T) {
 		{"foo*bar", true},
 		{"foo+bar", true},
 		{"foo?bar", true},
+		{"escaped\\.dot", true}, // escaped dot is regex syntax (#136)
+
+		// The Android drivers' cases (uiautomator2 and devicelab, #136)
+		{".+@.+", true},
+		{".*hello.*", true},
+		{"[a-z]+", true},
+		{"a{2,3}", true},
+		{"set[abc]", true},
+		{"end]", true},
+		{"group()", true},
+		{"alt|alt", true},
+		{".?optional", true},
+		{`\.escaped`, true},    // escaped dot is regex syntax
+		{`\$0.00`, true},       // escaped dollar: the author wants a regex match
+		{`example\.com`, true}, // escaped dot in a domain is regex
+		{`yet\.`, true},        // escaped trailing dot
+		{"Hello", false},
+		{"Hello_World", false},
+		{"Login123", false},
+		{"mastodon.social", false}, // domain name: the period is literal
+		{"Join mastodon.social", false},
+		{"user@example.com", false},
+		{"v1.2.3", false},
+		{"file.txt", false},
+		{"www.google.com", false},
+		{"middle$x", false}, // $ not at end
+		{"x^start", false},  // ^ not at start
 
 		// Should NOT detect regex
 		{"Hello World", false},
@@ -3375,7 +3402,6 @@ func TestLooksLikeRegex(t *testing.T) {
 		{"a.b", false},           // dot without quantifier
 		{"middle^caret", false},  // caret not at start
 		{"dollar$middle", false}, // dollar not at end
-		{"escaped\\.dot", false}, // escaped dot with quantifier (backslash prevents detection)
 		{"", false},              // empty string
 		{"abc123", false},        // alphanumeric only
 		{"hello, world!", false}, // normal punctuation
@@ -3385,6 +3411,40 @@ func TestLooksLikeRegex(t *testing.T) {
 		got := looksLikeRegex(tt.input)
 		if got != tt.want {
 			t.Errorf("looksLikeRegex(%q) = %v, want %v", tt.input, got, tt.want)
+		}
+	}
+}
+
+// TestEscapedMetacharacterMatchesAsRegex checks what findByText does with a
+// pattern whose only metacharacters are escaped: it is routed to the regex
+// matcher, so `yet\.` matches "yet." and not the literal "yet\.", while plain
+// text stays plain (#136).
+func TestEscapedMetacharacterMatchesAsRegex(t *testing.T) {
+	cases := []struct {
+		pattern string
+		text    string
+		want    bool
+	}{
+		{`yet\.`, "yet.", true},
+		{`yet\.`, `yet\.`, false},
+		{`yet\.`, "yet!", false},
+		{`example\.com`, "Visit example.com", true},
+		{`example\.com`, "Visit exampleXcom", false},
+		{`\$0\.00`, "$0.00", true},
+		{`\$0\.00`, `\$0\.00`, false},
+	}
+	for _, c := range cases {
+		if !looksLikeRegex(c.pattern) {
+			t.Fatalf("looksLikeRegex(%q) = false, want true", c.pattern)
+		}
+		re := regexp.MustCompile(c.pattern)
+		if got := re.MatchString(c.text); got != c.want {
+			t.Errorf("pattern %q against %q = %v, want %v", c.pattern, c.text, got, c.want)
+		}
+	}
+	for _, plain := range []string{"Hello World", "mastodon.social", "hello, world!"} {
+		if looksLikeRegex(plain) {
+			t.Errorf("looksLikeRegex(%q) = true, want plain text", plain)
 		}
 	}
 }
