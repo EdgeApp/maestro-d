@@ -1,0 +1,151 @@
+package appium
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/devicelab-dev/maestro-runner/pkg/flow"
+)
+
+// linkCall is one request the fake Appium server saw while opening a link.
+type linkCall struct {
+	path   string
+	script string
+	args   map[string]interface{}
+	url    string
+}
+
+// fakeLinkServer records the /url and /execute/sync requests and answers
+// every request with a null value.
+func fakeLinkServer(t *testing.T) (*httptest.Server, *[]linkCall) {
+	t.Helper()
+	var calls []linkCall
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/execute/sync"):
+			var body struct {
+				Script string                   `json:"script"`
+				Args   []map[string]interface{} `json:"args"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			c := linkCall{path: "execute", script: body.Script}
+			if len(body.Args) > 0 {
+				c.args = body.Args[0]
+			}
+			calls = append(calls, c)
+		case strings.HasSuffix(r.URL.Path, "/url"):
+			var body struct {
+				URL string `json:"url"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			calls = append(calls, linkCall{path: "url", url: body.URL})
+		}
+		writeJSON(w, map[string]interface{}{"value": nil})
+	}))
+	t.Cleanup(server.Close)
+	return server, &calls
+}
+
+func assertDeepLink(t *testing.T, calls []linkCall, url, pkg string) {
+	t.Helper()
+	if len(calls) != 1 || calls[0].script != "mobile: deepLink" {
+		t.Fatalf("calls = %+v, want one mobile: deepLink", calls)
+	}
+	if calls[0].args["url"] != url || calls[0].args["package"] != pkg {
+		t.Fatalf("deepLink args = %v, want url %q package %q", calls[0].args, url, pkg)
+	}
+}
+
+func TestOpenLinkAndroidCustomSchemeSessionApp(t *testing.T) {
+	server, calls := fakeLinkServer(t)
+	d := createTestAppiumDriver(server)
+	link := "teamstation-develop://server?origin=https%3A%2F%2Fexample.com"
+	if r := d.openLink(&flow.OpenLinkStep{Link: link}); !r.Success {
+		t.Fatalf("openLink failed: %s", r.Message)
+	}
+	assertDeepLink(t, *calls, link, "com.example.app")
+}
+
+func TestOpenLinkAndroidPackageOrder(t *testing.T) {
+	server, calls := fakeLinkServer(t)
+	d := createTestAppiumDriver(server)
+	d.launchedAppID = "com.example.launched"
+	if r := d.openLink(&flow.OpenLinkStep{Link: "myapp://a"}); !r.Success {
+		t.Fatalf("openLink failed: %s", r.Message)
+	}
+	assertDeepLink(t, *calls, "myapp://a", "com.example.launched")
+
+	*calls = nil
+	if r := d.openLink(&flow.OpenLinkStep{Link: "myapp://b", AppID: "com.example.step"}); !r.Success {
+		t.Fatalf("openLink failed: %s", r.Message)
+	}
+	assertDeepLink(t, *calls, "myapp://b", "com.example.step")
+}
+
+func TestOpenLinkAndroidHTTPSWithPackage(t *testing.T) {
+	server, calls := fakeLinkServer(t)
+	d := createTestAppiumDriver(server)
+	if r := d.openLink(&flow.OpenLinkStep{Link: "https://example.com/x"}); !r.Success {
+		t.Fatalf("openLink failed: %s", r.Message)
+	}
+	assertDeepLink(t, *calls, "https://example.com/x", "com.example.app")
+}
+
+func TestOpenLinkAndroidHTTPSNoPackage(t *testing.T) {
+	server, calls := fakeLinkServer(t)
+	d := createTestAppiumDriver(server)
+	d.appID = ""
+	if r := d.openLink(&flow.OpenLinkStep{Link: "https://example.com"}); !r.Success {
+		t.Fatalf("openLink failed: %s", r.Message)
+	}
+	if len(*calls) != 1 || (*calls)[0].path != "url" || (*calls)[0].url != "https://example.com" {
+		t.Fatalf("calls = %+v, want one POST /url", *calls)
+	}
+}
+
+func TestOpenLinkAndroidBrowserUsesURL(t *testing.T) {
+	server, calls := fakeLinkServer(t)
+	d := createTestAppiumDriver(server)
+	yes := true
+	if r := d.openLink(&flow.OpenLinkStep{Link: "http://example.com", Browser: &yes}); !r.Success {
+		t.Fatalf("openLink failed: %s", r.Message)
+	}
+	if len(*calls) != 1 || (*calls)[0].path != "url" {
+		t.Fatalf("calls = %+v, want one POST /url", *calls)
+	}
+}
+
+func TestOpenLinkAndroidCustomSchemeNoPackage(t *testing.T) {
+	server, calls := fakeLinkServer(t)
+	d := createTestAppiumDriver(server)
+	d.appID = ""
+	r := d.openLink(&flow.OpenLinkStep{Link: "myapp://x"})
+	if r.Success {
+		t.Fatal("openLink succeeded with no package known")
+	}
+	if len(*calls) != 0 {
+		t.Fatalf("calls = %+v, want none", *calls)
+	}
+	msg := r.Error.Error()
+	for _, want := range []string{"myapp://x", "needs the package", "appId", "appium:appPackage"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("error %q does not name %q", msg, want)
+		}
+	}
+}
+
+func TestOpenLinkIOSUsesURL(t *testing.T) {
+	server, calls := fakeLinkServer(t)
+	d := createTestAppiumDriver(server)
+	d.platform = "ios"
+	if r := d.openLink(&flow.OpenLinkStep{Link: "myapp://x"}); !r.Success {
+		t.Fatalf("openLink failed: %s", r.Message)
+	}
+	if len(*calls) != 1 || (*calls)[0].path != "url" || (*calls)[0].url != "myapp://x" {
+		t.Fatalf("calls = %+v, want one POST /url", *calls)
+	}
+}

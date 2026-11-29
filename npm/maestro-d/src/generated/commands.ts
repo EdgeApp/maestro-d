@@ -1088,6 +1088,8 @@ export interface OpenLinkParams {
   link?: string
   autoVerify?: boolean
   browser?: boolean
+  /** AppID is the Android app to open the link in, on the Appium driver, which opens a custom-scheme link only in a named package (maestro-d). Without it the driver uses the app launchApp started, else the session's app. Other drivers ignore it. */
+  appId?: string
 }
 
 /** Pulls down the Android notification shade. Android-only (no-op on iOS). */

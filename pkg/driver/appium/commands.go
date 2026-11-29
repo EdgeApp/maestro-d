@@ -842,7 +842,11 @@ func (d *Driver) openLink(step *flow.OpenLinkStep) *core.CommandResult {
 	// browser parameter would require mobile: shell on Android or Safari automation on iOS
 	// For now, we use the standard Appium approach which respects system defaults
 
-	if err := d.client.OpenURL(step.Link); err != nil {
+	if d.platform == "ios" {
+		if err := d.client.OpenURL(step.Link); err != nil {
+			return errorResult(err, fmt.Sprintf("Failed to open link: %s", step.Link))
+		}
+	} else if err := d.openAndroidLink(step); err != nil {
 		return errorResult(err, fmt.Sprintf("Failed to open link: %s", step.Link))
 	}
 
@@ -856,6 +860,35 @@ func (d *Driver) openLink(step *flow.OpenLinkStep) *core.CommandResult {
 		msg += " (browser flag set, but Appium uses system default handler)"
 	}
 	return successResult(msg, nil)
+}
+
+// openAndroidLink opens a link on Android (maestro-d). UiAutomator2's POST
+// /url refuses a custom scheme ("URI and package arguments are required"),
+// so a link goes through `mobile: deepLink` with the package to open it in:
+// the step's appId, else the app launchApp started, else the session's app.
+// Only an http(s) link with no package known, or one the step sends to the
+// browser, goes to POST /url, which opens it in the default handler.
+func (d *Driver) openAndroidLink(step *flow.OpenLinkStep) error {
+	web := isWebLink(step.Link)
+	pkg := step.AppID
+	if pkg == "" {
+		pkg = d.sessionAppID()
+	}
+	if web && (pkg == "" || (step.Browser != nil && *step.Browser)) {
+		return d.client.OpenURL(step.Link)
+	}
+	if pkg == "" {
+		return fmt.Errorf("openLink %s on Android through Appium needs the package to open it in, and none is known: "+
+			"give the openLink step an appId, launch the app first, or start the session with appium:appPackage", step.Link)
+	}
+	_, err := d.client.ExecuteMobile("deepLink", map[string]interface{}{"url": step.Link, "package": pkg})
+	return err
+}
+
+// isWebLink reports whether link is an http or https URL.
+func isWebLink(link string) bool {
+	l := strings.ToLower(link)
+	return strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://")
 }
 
 // Clipboard
