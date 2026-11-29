@@ -50,6 +50,20 @@ const finePointerSettings = "primaryPointerType=4,availablePointerTypes=4,primar
 // 1500176; Google Chrome 158 keeps them too.
 const linuxChromiumRevision = 1727495
 
+// macArmChromiumRevision is the Chromium snapshot that "chromium" downloads
+// on macOS arm64: Chromium 158 (158.0.8127.0), the Mac_Arm snapshot nearest
+// at or above linuxChromiumRevision (the store has none at 1727495). It has
+// CDP's Emulation.setSafeAreaInsetsOverride, which go-rod's Chromium 128
+// lacks, and renders with the same major as Linux x64.
+const macArmChromiumRevision = 1727507
+
+// chromiumRevisions are the Chromium snapshots "chromium" downloads, by
+// GOOS_GOARCH; any other machine takes go-rod's pin.
+var chromiumRevisions = map[string]int{
+	"linux_amd64":  linuxChromiumRevision,
+	"darwin_arm64": macArmChromiumRevision,
+}
+
 // Config holds browser driver configuration.
 type Config struct {
 	Headless    bool
@@ -390,14 +404,15 @@ func chromiumDownload() *launcher.Browser {
 	return b
 }
 
-// chromiumRevision is the Chromium snapshot "chromium" uses: on Linux x64
-// linuxChromiumRevision, whose headless pages keep a mouse's pointer and
-// hover across navigations; elsewhere go-rod's pin. (Linux arm64 has no
+// chromiumRevision is the Chromium snapshot "chromium" uses: Chromium 158
+// on Linux x64 (linuxChromiumRevision, whose headless pages keep a mouse's
+// pointer and hover across navigations) and on macOS arm64
+// (macArmChromiumRevision); elsewhere go-rod's pin. (Linux arm64 has no
 // Chromium snapshots: go-rod takes Playwright's build there whatever the
 // revision.)
 func chromiumRevision(goos, goarch string) int {
-	if goos == "linux" && goarch == "amd64" {
-		return linuxChromiumRevision
+	if rev, ok := chromiumRevisions[goos+"_"+goarch]; ok {
+		return rev
 	}
 	return launcher.RevisionDefault
 }

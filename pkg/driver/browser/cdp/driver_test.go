@@ -883,8 +883,8 @@ func TestHeadlessFinePointerAcrossSites(t *testing.T) {
 	d := newTestDriver(t, ts.URL)
 	defer d.Close()
 
-	if runtime.GOOS == "linux" && runtime.GOARCH == "amd64" {
-		want := fmt.Sprintf("chromium-%d", linuxChromiumRevision)
+	if rev, ok := chromiumRevisions[runtime.GOOS+"_"+runtime.GOARCH]; ok {
+		want := fmt.Sprintf("chromium-%d", rev)
 		if bin := d.launcher.Get(flags.Bin); !strings.Contains(bin, want) {
 			t.Errorf("expected Chromium from %s, got %q", want, bin)
 		}
@@ -919,7 +919,7 @@ func TestHeadlessFinePointerAcrossSites(t *testing.T) {
 }
 
 // TestChromiumRevision verifies "chromium" downloads Chromium 158 on Linux
-// x64 and go-rod's pin elsewhere.
+// x64 and macOS arm64, and go-rod's pin elsewhere.
 func TestChromiumRevision(t *testing.T) {
 	cases := []struct {
 		goos, goarch string
@@ -927,7 +927,7 @@ func TestChromiumRevision(t *testing.T) {
 	}{
 		{"linux", "amd64", linuxChromiumRevision},
 		{"linux", "arm64", launcher.RevisionDefault},
-		{"darwin", "arm64", launcher.RevisionDefault},
+		{"darwin", "arm64", macArmChromiumRevision},
 		{"darwin", "amd64", launcher.RevisionDefault},
 		{"windows", "amd64", launcher.RevisionDefault},
 	}
@@ -936,8 +936,15 @@ func TestChromiumRevision(t *testing.T) {
 			t.Errorf("chromiumRevision(%s, %s) = %d, want %d", c.goos, c.goarch, got, c.want)
 		}
 	}
-	if linuxChromiumRevision <= launcher.RevisionDefault {
-		t.Errorf("linuxChromiumRevision %d is not newer than go-rod's %d", linuxChromiumRevision, launcher.RevisionDefault)
+	for name, rev := range map[string]int{"linuxChromiumRevision": linuxChromiumRevision, "macArmChromiumRevision": macArmChromiumRevision} {
+		if rev <= launcher.RevisionDefault {
+			t.Errorf("%s %d is not newer than go-rod's %d", name, rev, launcher.RevisionDefault)
+		}
+	}
+	// The Mac's Chromium is no older than Linux x64's, so both run the same
+	// major (158).
+	if macArmChromiumRevision < linuxChromiumRevision {
+		t.Errorf("macArmChromiumRevision %d is older than linuxChromiumRevision %d", macArmChromiumRevision, linuxChromiumRevision)
 	}
 
 	b := chromiumDownload()
