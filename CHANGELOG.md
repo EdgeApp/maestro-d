@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fixed: Headless `chromium` on Linux x64 keeps a mouse's pointer and hover after a cross-site navigation. go-rod's Chromium 128 kept `--blink-settings` only on a tab's first site: after `openLink` or `openBrowser` to another origin, `(pointer: fine)`, `(any-pointer: fine)`, `(hover: hover)` and `(any-hover: hover)` all stopped matching and pages took their touch forms again. `chromium` now downloads Chromium 158 (snapshot 1727495) on Linux x64, once, beside the old one; Chromium 141 and later keep the settings. macOS, Windows, Linux arm64, `chrome` and a binary path are unchanged.
+
 ## 3.4.3 (2026-11-28)
 
 - added: `addMedia` adds audio on Android: mp3, m4a, aac, wav, ogg and flac files go to `/sdcard/Music/MaestroRunner` and are scanned into MediaStore's audio collection, where the device's audio pickers find them (both the `uiautomator2` and `devicelab` drivers, the latter over adb, since its on-device agent inserts only images and video). `removeMedia` clears them with the rest of the MediaStore index. On iOS (simulators and devices) an audio file fails `audio is not supported on iOS (the Music library cannot be written)`, naming the file, since no tooling can write to the Music library.

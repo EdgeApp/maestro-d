@@ -39,6 +39,17 @@ const defaultClickTimeout = 5 * time.Second
 // pointer and hover (pointer type 4 is fine, hover type 2 is hover).
 const finePointerSettings = "primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2"
 
+// linuxChromiumRevision is the Chromium snapshot that "chromium" downloads
+// on Linux x64: Chromium 158, the first snapshot after M158's branch point
+// (main branch position 1727472). go-rod's own pin, 1321438 (Chromium 128),
+// keeps finePointerSettings only until the tab's first cross-site
+// navigation: the browser then sends the page its own pointer and hover
+// types (none, with no input device), and Blink does not apply
+// --blink-settings again, so the page falls back to its touch forms.
+// Chromium 141 fixed that between main branch positions 1498475 and
+// 1500176; Google Chrome 158 keeps them too.
+const linuxChromiumRevision = 1727495
+
 // Config holds browser driver configuration.
 type Config struct {
 	Headless    bool
@@ -154,6 +165,11 @@ func New(cfg Config) (*Driver, error) {
 		if needsDownload(browserDir) {
 			log.Printf("[browser] Downloading Chromium (first time only, subsequent runs will be faster)...")
 		}
+		bin, err := chromiumDownload().Get()
+		if err != nil {
+			return nil, fmt.Errorf("failed to get Chromium: %w", err)
+		}
+		l = l.Bin(bin)
 	}
 
 	// Write Chrome preferences to disable password manager and breach detection
@@ -355,8 +371,7 @@ func EnsureBrowser(cfg Config) error {
 		launcher.DefaultBrowserDir = filepath.Join(homeDir, ".maestro-d", "browsers")
 	}
 
-	b := launcher.NewBrowser()
-	b.RootDir = launcher.DefaultBrowserDir
+	b := chromiumDownload()
 
 	if needsDownload(b.RootDir) {
 		log.Printf("[browser] Downloading Chromium (first time only, subsequent runs will be faster)...")
@@ -364,6 +379,27 @@ func EnsureBrowser(cfg Config) error {
 
 	_, err := b.Get()
 	return err
+}
+
+// chromiumDownload is go-rod's Chromium download, in launcher.DefaultBrowserDir,
+// at chromiumRevision's revision for this machine.
+func chromiumDownload() *launcher.Browser {
+	b := launcher.NewBrowser()
+	b.RootDir = launcher.DefaultBrowserDir
+	b.Revision = chromiumRevision(runtime.GOOS, runtime.GOARCH)
+	return b
+}
+
+// chromiumRevision is the Chromium snapshot "chromium" uses: on Linux x64
+// linuxChromiumRevision, whose headless pages keep a mouse's pointer and
+// hover across navigations; elsewhere go-rod's pin. (Linux arm64 has no
+// Chromium snapshots: go-rod takes Playwright's build there whatever the
+// revision.)
+func chromiumRevision(goos, goarch string) int {
+	if goos == "linux" && goarch == "amd64" {
+		return linuxChromiumRevision
+	}
+	return launcher.RevisionDefault
 }
 
 // needsDownload checks if the browser cache directory is empty or missing.
