@@ -1292,22 +1292,6 @@ func TestMapModifier(t *testing.T) {
 	}
 }
 
-func TestConvertToKeys(t *testing.T) {
-	keys := convertToKeys("abc")
-	if len(keys) != 3 {
-		t.Fatalf("expected 3 keys, got %d", len(keys))
-	}
-	if keys[0] != 'a' || keys[1] != 'b' || keys[2] != 'c' {
-		t.Errorf("expected keys for 'abc', got %v", keys)
-	}
-
-	// Empty string
-	keys = convertToKeys("")
-	if len(keys) != 0 {
-		t.Errorf("expected 0 keys for empty string, got %d", len(keys))
-	}
-}
-
 func TestRandomGenerators(t *testing.T) {
 	// randomString
 	s := randomString(10)

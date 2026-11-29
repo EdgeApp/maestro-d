@@ -693,7 +693,8 @@ func jsSelectorTypeValue(sel flow.Selector) (string, string) {
 }
 
 // inputText types text into an element. Rod's Input() handles focus+waitEnabled+waitWritable+events.
-func (d *Driver) inputText(step *flow.InputTextStep) *core.CommandResult {
+func (d *Driver) inputText(step *flow.InputTextStep) (result *core.CommandResult) {
+	defer recoverInputResult(&result, "Failed to input text")
 	if !step.Selector.IsEmpty() {
 		elem, _, err := d.findElement(step.Selector, isOptional(step.Selector.Optional), step.TimeoutMs)
 		if err != nil {
@@ -706,12 +707,10 @@ func (d *Driver) inputText(step *flow.InputTextStep) *core.CommandResult {
 			return errorResult(err, "Failed to input text")
 		}
 	} else {
-		// Type into the currently focused element via keyboard
-		if err := d.page.Keyboard.Type([]input.Key(convertToKeys(step.Text))...); err != nil {
-			// Fallback: use InsertText for non-typeable characters
-			if err := d.page.InsertText(step.Text); err != nil {
-				return errorResult(err, "Failed to input text")
-			}
+		// Type into the currently focused element: characters with a key as
+		// key presses, the rest (emoji, accented letters, ...) inserted.
+		if err := d.typeText(step.Text); err != nil {
+			return errorResult(err, "Failed to input text")
 		}
 	}
 
@@ -1082,7 +1081,8 @@ func (d *Driver) back(step *flow.BackStep) *core.CommandResult {
 // pressKey presses a keyboard key, optionally combined with modifiers via
 // "+" syntax (e.g. "Ctrl+S", "Cmd+Shift+P"). The last token is the main key;
 // preceding tokens are modifiers held down while the main key is pressed.
-func (d *Driver) pressKey(step *flow.PressKeyStep) *core.CommandResult {
+func (d *Driver) pressKey(step *flow.PressKeyStep) (result *core.CommandResult) {
+	defer recoverInputResult(&result, fmt.Sprintf("Failed to press key: %s", step.Key))
 	tokens := strings.Split(step.Key, "+")
 	for i := range tokens {
 		tokens[i] = strings.TrimSpace(tokens[i])
@@ -1535,15 +1535,6 @@ func mapKey(name string) input.Key {
 	default:
 		return 0
 	}
-}
-
-// convertToKeys converts a string to input.Key slice for typing.
-func convertToKeys(text string) []input.Key {
-	var keys []input.Key
-	for _, ch := range text {
-		keys = append(keys, input.Key(ch))
-	}
-	return keys
 }
 
 // --- Random text generators ---
