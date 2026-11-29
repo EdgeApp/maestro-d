@@ -8,8 +8,10 @@ import (
 
 // ParsePointCoords parses a "x, y" coordinate string into absolute pixel values.
 //
-// If the string contains '%', values are treated as percentages of screenW/screenH.
-// Otherwise, values are treated as absolute pixel coordinates.
+// It follows Maestro's YAML semantics: "x%, y%" is a percentage of
+// screenW/screenH, and "x, y" without '%' is absolute points (the same unit as
+// a swipe's startX/startY). Both values must use the same notation: a string
+// that mixes the two ("50%, 300") is rejected rather than guessed.
 //
 // Both modes validate against screen bounds. screenW and screenH are always required.
 //
@@ -18,10 +20,11 @@ import (
 //	"50%, 75%"  with screen 1080x1920 → (540, 1440, nil)
 //	"123, 456"  with screen 1080x1920 → (123, 456, nil)
 //	"9999, 456" with screen 1080x1920 → error: x exceeds screen width
+//	"50%, 456"  with screen 1080x1920 → error: mixes percent and points
 func ParsePointCoords(coord string, screenW, screenH int) (int, int, error) {
 	parts := strings.Split(coord, ",")
 	if len(parts) != 2 {
-		return 0, 0, fmt.Errorf("expected 'x, y' format, got: %s", coord)
+		return 0, 0, fmt.Errorf("expected 'x, y' or 'x%%, y%%' format, got: %q", coord)
 	}
 
 	if screenW <= 0 || screenH <= 0 {
@@ -31,8 +34,13 @@ func ParsePointCoords(coord string, screenW, screenH int) (int, int, error) {
 	xStr := strings.TrimSpace(parts[0])
 	yStr := strings.TrimSpace(parts[1])
 
-	if strings.Contains(coord, "%") {
-		// Percentage mode
+	xPctMode := strings.HasSuffix(xStr, "%")
+	yPctMode := strings.HasSuffix(yStr, "%")
+	if xPctMode != yPctMode {
+		return 0, 0, fmt.Errorf("point %q mixes percent and points; use \"x%%, y%%\" for percent or \"x, y\" for points", coord)
+	}
+
+	if xPctMode {
 		xStr = strings.TrimSpace(strings.TrimSuffix(xStr, "%"))
 		yStr = strings.TrimSpace(strings.TrimSuffix(yStr, "%"))
 
@@ -58,7 +66,7 @@ func ParsePointCoords(coord string, screenW, screenH int) (int, int, error) {
 		return x, y, nil
 	}
 
-	// Absolute pixel mode
+	// Absolute points mode
 	x, err := strconv.Atoi(xStr)
 	if err != nil {
 		return 0, 0, fmt.Errorf("invalid x coordinate: %s", parts[0])
@@ -77,6 +85,26 @@ func ParsePointCoords(coord string, screenW, screenH int) (int, int, error) {
 	}
 
 	return x, y, nil
+}
+
+// SwipePointCoords resolves a swipe's `start:`/`end:` strings into absolute
+// coordinates on a screenW x screenH screen. Each string is parsed by
+// ParsePointCoords, so "x, y" is points and "x%, y%" is percent; a string that
+// mixes the two, is malformed, or lies off the screen is rejected with an
+// error naming which end was wrong. Both strings are required.
+func SwipePointCoords(start, end string, screenW, screenH int) (startX, startY, endX, endY int, err error) {
+	if start == "" || end == "" {
+		return 0, 0, 0, 0, fmt.Errorf("swipe needs both start and end, got start=%q end=%q", start, end)
+	}
+	startX, startY, err = ParsePointCoords(start, screenW, screenH)
+	if err != nil {
+		return 0, 0, 0, 0, fmt.Errorf("swipe start: %w", err)
+	}
+	endX, endY, err = ParsePointCoords(end, screenW, screenH)
+	if err != nil {
+		return 0, 0, 0, 0, fmt.Errorf("swipe end: %w", err)
+	}
+	return startX, startY, endX, endY, nil
 }
 
 // ParsePercentageCoords parses a "x%, y%" coordinate string into decimal fractions (0.0-1.0).

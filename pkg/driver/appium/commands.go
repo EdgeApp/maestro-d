@@ -163,21 +163,12 @@ func (d *Driver) tapOnPoint(step *flow.TapOnPointStep) *core.CommandResult {
 func (d *Driver) swipe(step *flow.SwipeStep) *core.CommandResult {
 	w, h := d.client.ScreenSize()
 
-	// Coordinate-based swipe
-	if step.Start != "" && step.End != "" {
-		startXPct, startYPct, err := parsePercentageCoords(step.Start)
+	// Coordinate swipe: "x, y" is pixels, "x%, y%" is percent of the screen.
+	if step.Start != "" || step.End != "" {
+		startX, startY, endX, endY, err := core.SwipePointCoords(step.Start, step.End, w, h)
 		if err != nil {
-			return errorResult(err, "Invalid start coordinates")
+			return errorResult(err, "Invalid swipe coordinates")
 		}
-		endXPct, endYPct, err := parsePercentageCoords(step.End)
-		if err != nil {
-			return errorResult(err, "Invalid end coordinates")
-		}
-
-		startX := int(float64(w) * startXPct)
-		startY := int(float64(h) * startYPct)
-		endX := int(float64(w) * endXPct)
-		endY := int(float64(h) * endYPct)
 
 		duration := step.Duration
 		if duration <= 0 {
@@ -1138,10 +1129,6 @@ func randomPersonName() string {
 }
 
 // Helpers
-
-func parsePercentageCoords(coord string) (float64, float64, error) {
-	return core.ParsePercentageCoords(coord)
-}
 
 // grantPermissions grants permissions via mobile: shell pm grant.
 // If the permissions map is provided, only those are granted (keys are permission names).

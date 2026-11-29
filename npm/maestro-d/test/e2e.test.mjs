@@ -230,6 +230,12 @@ describe('commands', () => {
       direction: 'UP',
       duration: 400,
     })
+    // A swipe's start and end go as written: "x, y" is points, "x%, y%"
+    // percent, and the daemon's driver tells them apart.
+    assert.deepEqual(buildValue('swipe', { start: '290,713', end: '290,300' }, {}), {
+      start: '290,713',
+      end: '290,300',
+    })
     // opts merge into that same object.
     assert.deepEqual(buildValue('tapOn', { text: 'Login' }, { timeout: 5000, optional: true }), body)
     assert.deepEqual(buildValue('tapOn', 'Login', { timeout: 5000, optional: true }), body)

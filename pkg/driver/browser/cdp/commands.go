@@ -970,27 +970,9 @@ func (d *Driver) dragAndDrop(step *flow.DragAndDropStep) *core.CommandResult {
 
 // swipe performs a swipe gesture using mouse drag.
 func (d *Driver) swipe(step *flow.SwipeStep) *core.CommandResult {
-	dir, err := core.NormalizeSwipeDirection(step.Direction)
-	if err != nil {
-		return errorResult(err, "Invalid swipe direction")
-	}
-
-	center := d.viewportCenter()
-	startX, startY, endX, endY := viewportSwipeCoords(dir, center.X, center.Y)
-
-	// If a from:/selector element is specified, anchor the drag on the
-	// element's box instead of the viewport so drag targets (sliders,
-	// sortable lists) receive the gesture (#114 parity with the mobile
-	// drivers). Optional selectors fall back to the viewport swipe.
-	if step.Selector != nil && !step.Selector.IsEmpty() {
-		_, info, err := d.findElement(*step.Selector, step.IsOptional(), step.TimeoutMs)
-		if err != nil {
-			if !step.IsOptional() {
-				return errorResult(err, fmt.Sprintf("Element not found for swipe: %v", err))
-			}
-		} else if info != nil && info.Bounds.Width > 0 {
-			startX, startY, endX, endY = elementSwipeCoords(dir, info.Bounds)
-		}
+	startX, startY, endX, endY, desc, res := d.swipeCoords(step)
+	if res != nil {
+		return res
 	}
 
 	mouse := d.page.Mouse
@@ -1023,7 +1005,49 @@ func (d *Driver) swipe(step *flow.SwipeStep) *core.CommandResult {
 		return errorResult(err, "Failed to mouse up for swipe")
 	}
 
-	return successResult(fmt.Sprintf("Swiped %s", dir), nil)
+	return successResult("Swiped "+desc, nil)
+}
+
+// swipeCoords resolves a swipe to viewport CSS pixels. The order matches the
+// mobile drivers: start/end strings ("x, y" pixels or "x%, y%" percent of the
+// viewport), then startX/startY/endX/endY, then a direction, optionally
+// anchored on a from:/selector element. A non-nil result is the step's failure.
+func (d *Driver) swipeCoords(step *flow.SwipeStep) (startX, startY, endX, endY float64, desc string, res *core.CommandResult) {
+	if step.Start != "" || step.End != "" {
+		sx, sy, ex, ey, err := core.SwipePointCoords(step.Start, step.End, d.viewportW, d.viewportH)
+		if err != nil {
+			return 0, 0, 0, 0, "", errorResult(err, "Invalid swipe coordinates")
+		}
+		return float64(sx), float64(sy), float64(ex), float64(ey), fmt.Sprintf("from (%d,%d) to (%d,%d)", sx, sy, ex, ey), nil
+	}
+	if step.StartX > 0 || step.StartY > 0 || step.EndX > 0 || step.EndY > 0 {
+		return float64(step.StartX), float64(step.StartY), float64(step.EndX), float64(step.EndY),
+			fmt.Sprintf("from (%d,%d) to (%d,%d)", step.StartX, step.StartY, step.EndX, step.EndY), nil
+	}
+
+	dir, err := core.NormalizeSwipeDirection(step.Direction)
+	if err != nil {
+		return 0, 0, 0, 0, "", errorResult(err, "Invalid swipe direction")
+	}
+
+	center := d.viewportCenter()
+	startX, startY, endX, endY = viewportSwipeCoords(dir, center.X, center.Y)
+
+	// If a from:/selector element is specified, anchor the drag on the
+	// element's box instead of the viewport so drag targets (sliders,
+	// sortable lists) receive the gesture (#114 parity with the mobile
+	// drivers). Optional selectors fall back to the viewport swipe.
+	if step.Selector != nil && !step.Selector.IsEmpty() {
+		_, info, err := d.findElement(*step.Selector, step.IsOptional(), step.TimeoutMs)
+		if err != nil {
+			if !step.IsOptional() {
+				return 0, 0, 0, 0, "", errorResult(err, fmt.Sprintf("Element not found for swipe: %v", err))
+			}
+		} else if info != nil && info.Bounds.Width > 0 {
+			startX, startY, endX, endY = elementSwipeCoords(dir, info.Bounds)
+		}
+	}
+	return startX, startY, endX, endY, dir, nil
 }
 
 // viewportSwipeCoords returns the full-viewport drag segment for a swipe
