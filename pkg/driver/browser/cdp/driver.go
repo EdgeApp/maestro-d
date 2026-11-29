@@ -729,8 +729,113 @@ func (d *Driver) Execute(step flow.Step) *core.CommandResult {
 // Screenshot captures the current page as PNG.
 func (d *Driver) Screenshot() ([]byte, error) {
 	page, held := d.readPage()
-	data, err := page.Screenshot(true, nil)
+	data, err := pageScreenshot(page)
 	return data, heldDialogError("screenshot", held, err)
+}
+
+// pageScreenshot captures the whole page as a PNG and leaves the page's device
+// metrics as it found them.
+//
+// Rod's full-page capture (page.Screenshot(true, …)) lays the page out at its
+// content size and then sets back the metrics this driver last sent, or
+// clears them. Chromium keeps one set of device metrics per page, which the
+// last CDP client to set them wins. So a test harness that resized or rescaled
+// the page on its own CDP session (a phone width, a pixel ratio of 2) found it
+// back at the attach size after every screenshot. Its own session could not
+// put it back either: Chromium skips a session's override when it equals
+// the one that session sent last.
+//
+// See withContentLayout for how the page is laid out for the capture.
+func pageScreenshot(page *rod.Page) ([]byte, error) {
+	var data []byte
+	err := withContentLayout(page, func() error {
+		shot, err := proto.PageCaptureScreenshot{}.Call(page)
+		if err != nil {
+			return err
+		}
+		data = shot.Data
+		return nil
+	})
+	return data, err
+}
+
+// contentFits reports whether the page's content fits its layout viewport,
+// so a capture of the viewport is a capture of the whole page.
+func contentFits(metrics *proto.PageGetLayoutMetricsResult) bool {
+	content, viewport := metrics.CSSContentSize, metrics.CSSLayoutViewport
+	if content == nil || viewport == nil {
+		return false
+	}
+	return math.Ceil(content.Width) <= float64(viewport.ClientWidth) &&
+		math.Ceil(content.Height) <= float64(viewport.ClientHeight)
+}
+
+// contentLayout is the device metrics that lay the page out at its content
+// size (width, height), keeping the rest of the metrics this driver last
+// sent (saved).
+func contentLayout(saved proto.EmulationSetDeviceMetricsOverride, width, height int) proto.EmulationSetDeviceMetricsOverride {
+	whole := saved
+	whole.Width, whole.Height = width, height
+	return whole
+}
+
+// restoredLayout is the device metrics that put the page back as it was
+// (width x height CSS pixels at pixel ratio ratio, as the page itself reported
+// them before the capture), keeping the rest of the metrics this driver last
+// sent (saved). The page's own figures are used, not saved's, because another
+// CDP client may have set them since.
+func restoredLayout(saved proto.EmulationSetDeviceMetricsOverride, width, height int, ratio float64) proto.EmulationSetDeviceMetricsOverride {
+	restored := saved
+	restored.Width, restored.Height = width, height
+	restored.DeviceScaleFactor = ratio
+	return restored
+}
+
+// withContentLayout runs fn with the page laid out as a whole-page screenshot
+// shows it: at its content size, unscrolled, with fixed elements where the
+// capture shows them.
+//
+// When the content fits the layout viewport (a fixed-height app screen, the
+// usual case), the page already is that layout, and fn runs with the device
+// metrics untouched. Otherwise the metrics are set to the content size for
+// fn, and then set back to the size and pixel ratio the page had before. Only
+// the mobile flag and screen size come from this driver's last metrics,
+// since a page cannot report them. A driver that never set metrics clears
+// them afterwards, as Rod does.
+func withContentLayout(page *rod.Page, fn func() error) error {
+	metrics, err := proto.PageGetLayoutMetrics{}.Call(page)
+	if err != nil {
+		return err
+	}
+	if metrics.CSSContentSize == nil {
+		return errors.New("failed to get css content size")
+	}
+	if contentFits(metrics) {
+		return fn()
+	}
+	before, err := page.Eval(`() => [innerWidth, innerHeight, devicePixelRatio]`)
+	if err != nil {
+		return err
+	}
+	was := before.Value.Arr()
+	if len(was) != 3 {
+		return fmt.Errorf("page size: got %d values", len(was))
+	}
+	saved := proto.EmulationSetDeviceMetricsOverride{}
+	hasSaved := page.LoadState(&saved)
+	whole := contentLayout(saved, int(metrics.CSSContentSize.Width), int(metrics.CSSContentSize.Height))
+	if err := page.SetViewport(&whole); err != nil {
+		return err
+	}
+	defer func() {
+		if !hasSaved {
+			_ = proto.EmulationClearDeviceMetricsOverride{}.Call(page)
+			return
+		}
+		restored := restoredLayout(saved, was[0].Int(), was[1].Int(), was[2].Num())
+		_ = page.SetViewport(&restored)
+	}()
+	return fn()
 }
 
 // LocateElement finds sel's element with its bounds where a screenshot shows
@@ -752,7 +857,7 @@ func (d *Driver) LocateElement(sel flow.Selector) (*core.ElementInfo, error) {
 }
 
 // ScreenshotSize is the size, in CSS pixels, of the page a screenshot covers:
-// its content size, the size Rod's full-page capture lays it out at.
+// its content size, the size withContentLayout lays it out at.
 func (d *Driver) ScreenshotSize() (int, int, error) {
 	metrics, err := proto.PageGetLayoutMetrics{}.Call(d.page)
 	if err != nil {
@@ -764,31 +869,21 @@ func (d *Driver) ScreenshotSize() (int, int, error) {
 	return int(metrics.CSSContentSize.Width), int(metrics.CSSContentSize.Height), nil
 }
 
-// screenshotBounds measures elem in the layout a screenshot is taken in: the
-// viewport set to the page's content size, as Rod's full-page capture sets it,
-// so the page is not scrolled and fixed elements sit where the capture shows
-// them. An element in an iframe is placed in the top frame. The viewport is
-// restored afterwards, as the capture restores it.
+// screenshotBounds measures elem in the layout a screenshot is taken in
+// (withContentLayout), so the page is not scrolled and fixed elements sit where
+// the capture shows them. An element in an iframe is placed in the top frame.
 func (d *Driver) screenshotBounds(elem *rod.Element) (core.Bounds, error) {
-	width, height, err := d.ScreenshotSize()
-	if err != nil {
-		return core.Bounds{}, err
-	}
-	saved := proto.EmulationSetDeviceMetricsOverride{}
-	hasSaved := d.page.LoadState(&saved)
-	whole := saved
-	whole.Width, whole.Height = width, height
-	if err := d.page.SetViewport(&whole); err != nil {
-		return core.Bounds{}, err
-	}
-	defer func() {
-		if !hasSaved {
-			_ = proto.EmulationClearDeviceMetricsOverride{}.Call(d.page)
-			return
-		}
-		_ = d.page.SetViewport(&saved)
-	}()
+	var bounds core.Bounds
+	err := withContentLayout(d.page, func() error {
+		var err error
+		bounds, err = elementBounds(elem)
+		return err
+	})
+	return bounds, err
+}
 
+// elementBounds is elem's box, in CSS pixels from the top frame's top-left.
+func elementBounds(elem *rod.Element) (core.Bounds, error) {
 	res, err := elem.Eval(`() => {
 		var r = this.getBoundingClientRect();
 		var c = window.__maestro.topFrameClickPoint(this);

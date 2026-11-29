@@ -1443,7 +1443,7 @@ func (d *Driver) waitForAnimationToEnd(step *flow.WaitForAnimationToEndStep) *co
 
 // takeScreenshot captures a full-page screenshot.
 func (d *Driver) takeScreenshot(step *flow.TakeScreenshotStep) *core.CommandResult {
-	data, err := d.page.Screenshot(true, nil)
+	data, err := pageScreenshot(d.page)
 	if err != nil {
 		return errorResult(err, "Failed to take screenshot")
 	}
