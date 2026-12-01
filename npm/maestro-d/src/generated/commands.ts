@@ -947,6 +947,28 @@ export interface JavascriptDialogParams {
   output?: string
 }
 
+/** Presses a key and keeps it down after the step ends, until keyUp (or the session's end) releases it; a held modifier (shift, ctrl, alt, meta) applies to the pointer and key events that follow: the browser only (CDP Input.dispatchKeyEvent keyDown). Other drivers answer UNSUPPORTED. */
+export interface KeyDownParams {
+  optional?: boolean
+  label?: string
+  timeout?: number
+  /** Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). */
+  platform?: string
+  /** The key: shift, ctrl, alt, meta, a pressKey name (enter, tab, space, escape, up, …) or one letter or digit */
+  key?: string
+}
+
+/** Releases a key keyDown holds: the browser only (CDP Input.dispatchKeyEvent keyUp). It fails when that key is not held. Other drivers answer UNSUPPORTED. */
+export interface KeyUpParams {
+  optional?: boolean
+  label?: string
+  timeout?: number
+  /** Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). */
+  platform?: string
+  /** The held key to release, named as keyDown named it */
+  key?: string
+}
+
 /** Reports whether the software keyboard is on screen, as data {visible}, on Android (uiautomator2 and devicelab drivers) and iOS (WebDriverAgent). */
 export interface KeyboardVisibleParams {
   optional?: boolean
@@ -1146,6 +1168,59 @@ export interface PasteTextParams {
   timeout?: number
   /** Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). */
   platform?: string
+}
+
+/** Presses the pointer at a point and keeps it pressed after the step ends, until pointerUp (or the session's end) releases it, so the steps between see the page mid-press: the browser only (CDP Input.dispatchMouseEvent mousePressed, or dispatchTouchEvent touchStart). A second pointerDown while one is held fails. Other drivers answer UNSUPPORTED. */
+export interface PointerDownParams {
+  optional?: boolean
+  label?: string
+  timeout?: number
+  /** Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). */
+  platform?: string
+  /** Where to press: "x, y" in CSS pixels of the viewport, or "x%, y%" */
+  point?: string
+  /** Where to press, in CSS pixels from the viewport's left (with y; instead of point) */
+  x?: number
+  /** Where to press, in CSS pixels from the viewport's top (with x; instead of point) */
+  y?: number
+  /** mouse (default) or touch */
+  pointerType?: string
+}
+
+/** Moves the pointer to a point in steps moves (default 1), pressed when pointerDown holds it: the browser only (CDP Input.dispatchMouseEvent mouseMoved with buttons 1 while held, or dispatchTouchEvent touchMove). A mouse moves without a press too, as a hover; a touch moves only while held. Other drivers answer UNSUPPORTED. */
+export interface PointerMoveParams {
+  optional?: boolean
+  label?: string
+  timeout?: number
+  /** Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). */
+  platform?: string
+  /** Where to move: "x, y" in CSS pixels of the viewport, or "x%, y%" */
+  point?: string
+  /** Where to move, in CSS pixels from the viewport's left (with y; instead of point) */
+  x?: number
+  /** Where to move, in CSS pixels from the viewport's top (with x; instead of point) */
+  y?: number
+  /** mouse or touch; default the held pointer's, else mouse */
+  pointerType?: string
+  /** How many evenly spaced moves get there, the last one at the point (default 1, at most 1000) */
+  steps?: number
+}
+
+/** Releases the pointer pointerDown holds, at a point or where it is: the browser only (CDP Input.dispatchMouseEvent mouseReleased, or dispatchTouchEvent touchEnd). It fails when nothing is held. Other drivers answer UNSUPPORTED. */
+export interface PointerUpParams {
+  optional?: boolean
+  label?: string
+  timeout?: number
+  /** Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). */
+  platform?: string
+  /** Where to release: "x, y" in CSS pixels of the viewport, or "x%, y%" (default where the pointer is) */
+  point?: string
+  /** Where to release, in CSS pixels from the viewport's left (with y; instead of point) */
+  x?: number
+  /** Where to release, in CSS pixels from the viewport's top (with x; instead of point) */
+  y?: number
+  /** mouse or touch; must match the held pointer's when given */
+  pointerType?: string
 }
 
 /** Presses a key. Native iOS supports LOCK and UNLOCK to set and verify screen lock state; UNLOCK does not bypass a passcode. On iOS (WebDriverAgent) up, down, left, right (or dpad_up, …) and escape (or esc) are hardware keys sent with XCUITest's typeKey, which needs iOS or iPadOS 17: an older device answers UNSUPPORTED for them. tab, enter, delete and space are typed into the focused field. */
@@ -1888,6 +1963,8 @@ export const COMMANDS = {
   inputRandomText: { name: 'inputRandomText', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Generates random input.' },
   inputText: { name: 'inputText', scalar: 'text', bareField: 'text', valueLess: false, compound: false, doc: 'Inputs text.' },
   javascriptDialog: { name: 'javascriptDialog', scalar: 'type', bareField: 'type', valueLess: false, compound: false, doc: 'Reads the JavaScript dialog open on the current browser tab, waiting up to timeout (default 2000 ms) for one to open, as data {type, message, defaultPrompt, url}; type is alert, confirm, prompt or beforeunload. It fails when none opens, or when type: names another kind. A dialog stays open for this step while no other step runs, and while openLink, openBrowser, launchApp or back navigates (a beforeunload warning: the navigation waits for answerJavascriptDialog); any other step accepts it first. The browser (cdp) only; other drivers answer UNSUPPORTED.' },
+  keyDown: { name: 'keyDown', scalar: 'key', bareField: 'key', valueLess: false, compound: false, doc: 'Presses a key and keeps it down after the step ends, until keyUp (or the session\'s end) releases it; a held modifier (shift, ctrl, alt, meta) applies to the pointer and key events that follow: the browser only (CDP Input.dispatchKeyEvent keyDown). Other drivers answer UNSUPPORTED.' },
+  keyUp: { name: 'keyUp', scalar: 'key', bareField: 'key', valueLess: false, compound: false, doc: 'Releases a key keyDown holds: the browser only (CDP Input.dispatchKeyEvent keyUp). It fails when that key is not held. Other drivers answer UNSUPPORTED.' },
   keyboardVisible: { name: 'keyboardVisible', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Reports whether the software keyboard is on screen, as data {visible}, on Android (uiautomator2 and devicelab drivers) and iOS (WebDriverAgent).' },
   killApp: { name: 'killApp', scalar: 'appId', bareField: 'appId', valueLess: false, compound: false, doc: 'Kills an app.' },
   launchApp: { name: 'launchApp', scalar: 'appId', bareField: 'appId', valueLess: false, compound: false, doc: 'Launches an app.' },
@@ -1900,6 +1977,9 @@ export const COMMANDS = {
   openNotifications: { name: 'openNotifications', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Pulls down the Android notification shade. Android-only (no-op on iOS).' },
   openTab: { name: 'openTab', scalar: 'url', bareField: 'url', valueLess: false, compound: false, doc: 'Opens a new browser tab.' },
   pasteText: { name: 'pasteText', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Pastes text.' },
+  pointerDown: { name: 'pointerDown', scalar: 'point', bareField: 'point', valueLess: false, compound: false, doc: 'Presses the pointer at a point and keeps it pressed after the step ends, until pointerUp (or the session\'s end) releases it, so the steps between see the page mid-press: the browser only (CDP Input.dispatchMouseEvent mousePressed, or dispatchTouchEvent touchStart). A second pointerDown while one is held fails. Other drivers answer UNSUPPORTED.' },
+  pointerMove: { name: 'pointerMove', scalar: 'point', bareField: 'point', valueLess: false, compound: false, doc: 'Moves the pointer to a point in steps moves (default 1), pressed when pointerDown holds it: the browser only (CDP Input.dispatchMouseEvent mouseMoved with buttons 1 while held, or dispatchTouchEvent touchMove). A mouse moves without a press too, as a hover; a touch moves only while held. Other drivers answer UNSUPPORTED.' },
+  pointerUp: { name: 'pointerUp', scalar: 'point', bareField: 'point', valueLess: false, compound: false, doc: 'Releases the pointer pointerDown holds, at a point or where it is: the browser only (CDP Input.dispatchMouseEvent mouseReleased, or dispatchTouchEvent touchEnd). It fails when nothing is held. Other drivers answer UNSUPPORTED.' },
   pressKey: { name: 'pressKey', scalar: 'key', bareField: 'key', valueLess: false, compound: false, doc: 'Presses a key. Native iOS supports LOCK and UNLOCK to set and verify screen lock state; UNLOCK does not bypass a passcode. On iOS (WebDriverAgent) up, down, left, right (or dpad_up, …) and escape (or esc) are hardware keys sent with XCUITest\'s typeKey, which needs iOS or iPadOS 17: an older device answers UNSUPPORTED for them. tab, enter, delete and space are typed into the focused field.' },
   removeMedia: { name: 'removeMedia', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Clears media added by addMedia (Android: MediaStore index).' },
   repeat: { name: 'repeat', scalar: null, bareField: null, valueLess: false, compound: true, doc: 'Repeats steps.' },
@@ -1994,6 +2074,8 @@ export interface CommandParams {
   inputRandomText: InputRandomTextParams
   inputText: InputTextParams
   javascriptDialog: JavascriptDialogParams
+  keyDown: KeyDownParams
+  keyUp: KeyUpParams
   keyboardVisible: KeyboardVisibleParams
   killApp: KillAppParams
   launchApp: LaunchAppParams
@@ -2006,6 +2088,9 @@ export interface CommandParams {
   openNotifications: OpenNotificationsParams
   openTab: OpenTabParams
   pasteText: PasteTextParams
+  pointerDown: PointerDownParams
+  pointerMove: PointerMoveParams
+  pointerUp: PointerUpParams
   pressKey: PressKeyParams
   removeMedia: RemoveMediaParams
   repeat: RepeatParams

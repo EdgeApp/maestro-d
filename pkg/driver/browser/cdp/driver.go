@@ -121,6 +121,9 @@ type Driver struct {
 	rec    *webRecording
 	frames frameSource
 
+	// maestro-d: the pointer and keys held between steps (pointerhold.go)
+	hold holdState
+
 	closeOnce sync.Once
 	closeErr  error
 }
@@ -403,6 +406,11 @@ func (d *Driver) Close() error {
 	d.closeOnce.Do(func() {
 		close(d.stopCh)
 		d.discardRecording() // maestro-d
+		// maestro-d: let go of a pointer or key a step left held, so the
+		// page sees the release before the browser goes (pointerhold.go).
+		if err := d.releaseHeld(releaseOnCloseWait); err != nil {
+			log.Printf("[browser] close: %v", err)
+		}
 		if d.browser != nil {
 			d.closeErr = d.browser.Close()
 		}

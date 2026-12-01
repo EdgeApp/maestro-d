@@ -282,6 +282,7 @@ func isStepType(key string) bool {
 		StepSetTrafficShape, StepResetTrafficShape, // maestro-d
 		StepSetStatusBar, StepKeyboardVisible, StepStartSampler, StepStopSampler, // maestro-d
 		StepHoverOn, StepHoldOn, StepDragPath, // maestro-d
+		StepPointerDown, StepPointerMove, StepPointerUp, StepKeyDown, StepKeyUp, // maestro-d
 		StepMoveMouse, StepClickOn, StepScrollAt, // maestro-d
 		StepJavascriptDialog, StepAnswerJavascriptDialog: // maestro-d
 		return true
@@ -764,6 +765,56 @@ func decodeStep(stepType StepType, valueNode *yaml.Node, sourcePath string) (Ste
 		}
 		s.StepType = stepType
 		return validatedPointerStep(&s, valueNode, sourcePath)
+
+	case StepPointerDown: // maestro-d (pointer_hold_steps.go)
+		var s PointerDownStep
+		if valueNode.Kind == yaml.ScalarNode {
+			s.Point = valueNode.Value
+		} else if err := valueNode.Decode(&s); err != nil {
+			return nil, wrapParseError(sourcePath, valueNode.Line, err)
+		}
+		s.StepType = stepType
+		return validatedPointerHoldStep(&s, valueNode, sourcePath)
+
+	case StepPointerMove: // maestro-d (pointer_hold_steps.go)
+		var s PointerMoveStep
+		if valueNode.Kind == yaml.ScalarNode {
+			s.Point = valueNode.Value
+		} else if err := valueNode.Decode(&s); err != nil {
+			return nil, wrapParseError(sourcePath, valueNode.Line, err)
+		}
+		s.StepType = stepType
+		return validatedPointerHoldStep(&s, valueNode, sourcePath)
+
+	case StepPointerUp: // maestro-d (pointer_hold_steps.go)
+		var s PointerUpStep
+		if valueNode.Kind == yaml.ScalarNode {
+			s.Point = valueNode.Value
+		} else if err := valueNode.Decode(&s); err != nil {
+			return nil, wrapParseError(sourcePath, valueNode.Line, err)
+		}
+		s.StepType = stepType
+		return validatedPointerHoldStep(&s, valueNode, sourcePath)
+
+	case StepKeyDown: // maestro-d (pointer_hold_steps.go)
+		var s KeyDownStep
+		if valueNode.Kind == yaml.ScalarNode {
+			s.Key = valueNode.Value
+		} else if err := valueNode.Decode(&s); err != nil {
+			return nil, wrapParseError(sourcePath, valueNode.Line, err)
+		}
+		s.StepType = stepType
+		return validatedPointerHoldStep(&s, valueNode, sourcePath)
+
+	case StepKeyUp: // maestro-d (pointer_hold_steps.go)
+		var s KeyUpStep
+		if valueNode.Kind == yaml.ScalarNode {
+			s.Key = valueNode.Value
+		} else if err := valueNode.Decode(&s); err != nil {
+			return nil, wrapParseError(sourcePath, valueNode.Line, err)
+		}
+		s.StepType = stepType
+		return validatedPointerHoldStep(&s, valueNode, sourcePath)
 
 	case StepJavascriptDialog: // maestro-d (jsdialog_steps.go)
 		var s JavascriptDialogStep

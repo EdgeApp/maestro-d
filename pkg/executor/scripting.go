@@ -849,6 +849,19 @@ func (se *ScriptEngine) ExpandStep(step flow.Step) {
 		for i, p := range s.Points {
 			s.Points[i] = se.ExpandVariables(p)
 		}
+	case *flow.PointerDownStep: // maestro-d: held between steps
+		s.Point = se.ExpandVariables(s.Point)
+		s.PointerType = se.ExpandVariables(s.PointerType)
+	case *flow.PointerMoveStep: // maestro-d
+		s.Point = se.ExpandVariables(s.Point)
+		s.PointerType = se.ExpandVariables(s.PointerType)
+	case *flow.PointerUpStep: // maestro-d
+		s.Point = se.ExpandVariables(s.Point)
+		s.PointerType = se.ExpandVariables(s.PointerType)
+	case *flow.KeyDownStep: // maestro-d
+		s.Key = se.ExpandVariables(s.Key)
+	case *flow.KeyUpStep: // maestro-d
+		s.Key = se.ExpandVariables(s.Key)
 	case *flow.MoveMouseStep: // maestro-d: the computer device's mouse steps
 		s.Point = se.ExpandVariables(s.Point)
 	case *flow.ClickOnStep: // maestro-d
