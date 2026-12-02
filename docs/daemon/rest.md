@@ -186,7 +186,7 @@ attaches are retried the same way.
 | `DEVICE_NOT_FOUND` | 404 | 4 | no such device id |
 | `INTERNAL` | 500 | 4 | a daemon bug (a panic is caught and reported here) |
 | `CAPTURE_UNAVAILABLE` | 503 | 4 | `GET …/stream`: the device has no screen capture, it failed, or it sent no frames within 10 s; `details.reason` names why ([streaming](streaming.md#errors)) |
-| `UNSUPPORTED` | 501 | 2 | this host or device cannot do it: `setTrafficShape`/`resetTrafficShape` on a device with no traffic shaper configured on its host ([network](network.md)), or airplane mode on iOS |
+| `UNSUPPORTED` | 501 | 2 | this host or device cannot do it: `setTrafficShape`/`resetTrafficShape` on a device with no traffic shaper configured on its host ([network](network.md)), airplane mode on iOS, or a [pointer or key held between commands](#a-pointer-or-a-key-held-between-commands) anywhere but the browser |
 | `BUSY` | 409 | 5 | `?wait=false` and the device is running another step |
 | `DEVICE_IN_USE` | 409 | 5 | another daemon holds the device, or (hub) another client's lease does; `details` name the owner or the holder and `expiresAt` |
 | `DEVICE_EXTERNAL` | 409 | 5 | `DELETE` on a device the daemon did not boot, or `?delete=true` on one maestro-d did not create (use `force`) |
@@ -1032,6 +1032,48 @@ samples all three; an iOS simulator samples cpu and memory; frames on iOS
 and any kind on a physical iPhone or iPad answer `UNSUPPORTED`. A second
 `startSampler` of a kind already running is `USAGE`, and `stopSampler` of
 one that is not running fails the step. Detaching stops every sampler.
+
+### A pointer or a key held between commands
+
+`pointerDown`, `pointerMove` and `pointerUp` split a press into three
+commands, so whatever runs between them (`assertVisible`,
+`waitForAnimationToEnd`, a screenshot, `evalBrowserScript`) reads the page
+while the pointer is still down. The browser driver (`cdp`, `--platform
+web`) keeps what is held per attachment; the commands are:
+
+| command | body | CDP |
+| --- | --- | --- |
+| `pointerDown` | `{"point": "x, y"}` or `{"x", "y"}`, optional `"pointerType": "mouse"` (default) or `"touch"`; bare: `"120, 340"` | mouse: `Input.dispatchMouseEvent` `mouseMoved` to the point, then `mousePressed` (left button, `buttons: 1`); touch: `Input.dispatchTouchEvent` `touchStart` |
+| `pointerMove` | a point as above, optional `pointerType` and `steps` (default 1, at most 1000) | `steps` evenly spaced `mouseMoved` events with `buttons: 1` while held (`buttons: 0` for a free mouse, which moves as a hover), or `touchMove`, the last at the point |
+| `pointerUp` | optional point (default: where the pointer is) and `pointerType` (must match the held one); no body is fine | a move to the point when it names one, then `mouseReleased` (`buttons: 0`) or `touchEnd` |
+| `keyDown` | `{"key": "shift"}`; bare: `"shift"` | `Input.dispatchKeyEvent` `rawKeyDown` (`keyDown` for a letter or digit) |
+| `keyUp` | `{"key": "shift"}` | `Input.dispatchKeyEvent` `keyUp` |
+
+A point is `"x, y"` in CSS pixels of the viewport, `"x%, y%"` of its
+size, or the numbers `x` and `y`; one off the viewport is `COMMAND_FAILED`.
+`key` is `shift`, `ctrl`, `alt` or `meta` (and their aliases `control`,
+`option`, `cmd`, `command`, `win`), a [`pressKey`](commands.md#presskey)
+name (`enter`, `tab`, `space`, `escape`, `up`, …) or one letter or digit.
+A held modifier goes with every later mouse, touch and key event, so
+`keyDown shift` + `pointerDown` is a shift-drag.
+
+```sh
+curl -s -H "$H" $C/pointerDown -d '{"x":120,"y":340}'
+curl -s -H "$H" $C/pointerMove -d '{"x":320,"y":340,"steps":10}'
+curl -s -H "$H" $C/assertVisible -d '{"text":"Drop here"}'   # mid-drag
+curl -s -H "$H" -X POST $C/pointerUp
+```
+
+These fail the step (`COMMAND_FAILED`, the press left as it was): a
+`pointerDown` while a pointer is held ("a mouse is already held at (120,
+340); release it with pointerUp first"), a `pointerUp` with nothing held
+("no pointer is held"), a `pointerMove` or `pointerUp` whose `pointerType`
+is not the held one's, a touch `pointerMove` with nothing held, a
+`keyDown` of a key already held and a `keyUp` of one that is not.
+Detaching (or the session ending) releases a held pointer and keys before
+the browser closes. Android, iOS and every other driver answer
+`UNSUPPORTED` ("pointerDown: only the browser driver (cdp, --platform web)
+holds a pointer down between commands; the ios driver does not").
 
 ### AI checks
 

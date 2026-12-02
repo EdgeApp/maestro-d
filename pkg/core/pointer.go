@@ -1,8 +1,8 @@
 package core
 
-// maestro-d: the pointer gestures hoverOn and dragPath, which only some
-// drivers can do: the executor asks for these interfaces and answers
-// UNSUPPORTED for a driver that has neither.
+// maestro-d: the pointer gestures hoverOn and dragPath, and a pointer or
+// key held between steps, which only some drivers can do: the executor
+// asks for these interfaces and answers UNSUPPORTED for a driver without.
 
 import (
 	"math"
@@ -20,6 +20,22 @@ type Hoverer interface {
 // and release as one stroke.
 type PathDragger interface {
 	DragPath(step *flow.DragPathStep) *CommandResult
+}
+
+// PointerHolder is a driver whose pointer stays pressed between steps
+// (the browser's mouse and touch): pointerDown presses and keeps the
+// press, pointerMove moves it, pointerUp releases it.
+type PointerHolder interface {
+	PointerDown(step *flow.PointerDownStep) *CommandResult
+	PointerMove(step *flow.PointerMoveStep) *CommandResult
+	PointerUp(step *flow.PointerUpStep) *CommandResult
+}
+
+// KeyHolder is a driver whose keys stay down between steps (the browser's
+// keyboard).
+type KeyHolder interface {
+	KeyDown(step *flow.KeyDownStep) *CommandResult
+	KeyUp(step *flow.KeyUpStep) *CommandResult
 }
 
 // PathLeg is one leg of a dragPath: a move to (X, Y) taking Ms milliseconds.

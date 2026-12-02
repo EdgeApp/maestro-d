@@ -130,6 +130,13 @@ const (
 	StepHoldOn   StepType = "holdOn"
 	StepDragPath StepType = "dragPath"
 
+	// maestro-d: a pointer and keys held between steps (pointer_hold_steps.go)
+	StepPointerDown StepType = "pointerDown"
+	StepPointerMove StepType = "pointerMove"
+	StepPointerUp   StepType = "pointerUp"
+	StepKeyDown     StepType = "keyDown"
+	StepKeyUp       StepType = "keyUp"
+
 	// maestro-d: the computer device's mouse (desktop_steps.go)
 	StepMoveMouse StepType = "moveMouse"
 	StepClickOn   StepType = "clickOn"

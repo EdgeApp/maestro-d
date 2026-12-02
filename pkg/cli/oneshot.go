@@ -66,6 +66,7 @@ var valueOptional = map[string]bool{
 	"waitForAnimationToEnd": true, "startRecording": true, "stopRecording": true,
 	"setTrafficShape":       true, // every field defaults: no flags sends the unshaped shape
 	"assertNoDefectsWithAI": true, // maestro-d: its assertion is built in, and its options default
+	"pointerUp":             true, // maestro-d: releases the held pointer where it is
 }
 
 func oneShotArgsUsage(spec daemon.CommandSpec) string {

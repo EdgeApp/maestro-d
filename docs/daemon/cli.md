@@ -34,6 +34,27 @@ maestro-d assertNoDefectsWithAI --json
 (`pass`, `fail` or `unsure`): read `data.verdict` from `--json`
 ([the AI checks](rest.md#ai-checks)).
 
+**Holding a pointer or a key between commands** (the browser only). Every
+gesture above is one command from press to release; `pointerDown` presses
+and keeps the press, so the commands after it see the page mid-drag, until
+`pointerUp` releases it:
+
+```sh
+maestro-d pointerDown "120, 340"                 # press the mouse there and hold (--pointerType touch for a touch)
+maestro-d pointerMove --x 320 --y 340 --steps 10 # ten moves, the button still down
+maestro-d assertVisible "Drop here"              # the page, mid-drag
+maestro-d takeScreenshot mid-drag.png
+maestro-d pointerUp                              # release where it is (or pointerUp "330, 350")
+maestro-d keyDown shift                          # held until keyUp shift; its modifier goes with the pointer's events
+maestro-d keyUp shift
+```
+
+A point is `"x, y"` in CSS pixels of the viewport (or `--x` and `--y`), or
+`"x%, y%"`. A second `pointerDown` while one is held, and `pointerUp`,
+`keyUp` with nothing held, fail the step (exit 1). Detaching releases
+whatever is still held. Android and iOS answer `UNSUPPORTED` (exit 2)
+naming the browser driver. See [the reference](rest.md#a-pointer-or-a-key-held-between-commands).
+
 Rules:
 
 - **Bare value → scalar field.** Which field is shown by `--help`

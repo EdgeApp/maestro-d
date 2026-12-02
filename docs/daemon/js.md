@@ -219,6 +219,26 @@ both with `UNSUPPORTED`. `setStatusBar({mode: 'demo'})` rejects with
 `supportsStatusBar(info)`) tells ahead, so a rig can mask the status bar
 there instead.
 
+On the browser a press can span several calls. `pointerDown`,
+`pointerMove` and `pointerUp` keep the pointer down between them, so the
+calls in between read the page mid-drag; `keyDown` and `keyUp` hold a key
+the same way ([the commands and their CDP events](rest.md#a-pointer-or-a-key-held-between-commands)):
+
+```js
+await dev.pointerDown({ x: 120, y: 340 })            // or '120, 340', '10%, 40%'; pointerType: 'touch' for a touch
+await dev.pointerMove({ x: 320, y: 340, steps: 10 }) // ten mouseMoved events with the button held
+await dev.assertVisible({ id: 'drop-target-active' }) // the page, mid-drag
+const shot = await dev.screenshot()
+await dev.pointerUp()                                 // where it is, or pointerUp({ x: 330, y: 350 })
+```
+
+A second `pointerDown` while one is held, and `pointerUp` with nothing
+held, reject with `COMMAND_FAILED`; Android and iOS reject with
+`UNSUPPORTED`. `detach()` releases whatever is still held; a rig that
+keeps its attachment across tests can end each one with
+`await dev.pointerUp().catch(() => {})`, so a failed assertion mid-drag
+does not leave the next test's `pointerDown` refused.
+
 `md.devicefarm` reaches Device Farm without a device: `account()` (trial
 minutes and unmetered slots), `apps()` (the project's uploads),
 `sessions()` (its remote access sessions, each named with its device id)

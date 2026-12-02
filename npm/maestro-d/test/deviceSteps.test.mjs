@@ -267,3 +267,32 @@ describe('createDevice hub', () => {
     md.close()
   })
 })
+
+describe('a pointer and keys held between commands', () => {
+  test('pointerDown, pointerMove, pointerUp, keyDown and keyUp post their own commands', async () => {
+    const md = await connect()
+    const dev = await md.attach({ device: 'mock-1' })
+    await dev.keyDown('shift')
+    await dev.pointerDown({ x: 120, y: 340 })
+    await dev.pointerMove({ x: 320, y: 340, steps: 10 })
+    await dev.pointerMove('50%, 40%', { pointerType: 'mouse' })
+    await dev.pointerUp()
+    await dev.pointerDown('10, 20', { pointerType: 'touch' })
+    await dev.pointerUp({ point: '30, 40', pointerType: 'touch' })
+    await dev.keyUp({ key: 'shift' })
+    const sent = requests.filter((r) => r.url.includes('/commands/')).map((r) => [r.url.split('/commands/')[1], r.body])
+    assert.deepEqual(sent, [
+      ['keyDown', 'shift'],
+      ['pointerDown', { x: 120, y: 340 }],
+      ['pointerMove', { x: 320, y: 340, steps: 10 }],
+      ['pointerMove', { point: '50%, 40%', pointerType: 'mouse' }],
+      ['pointerUp', null],
+      ['pointerDown', { point: '10, 20', pointerType: 'touch' }],
+      ['pointerUp', { point: '30, 40', pointerType: 'touch' }],
+      ['keyUp', { key: 'shift' }],
+    ])
+    answers.pointerUp = { status: 422, error: { code: 'COMMAND_FAILED', message: 'pointerUp: no pointer is held; press one with pointerDown first' } }
+    await assert.rejects(dev.pointerUp(), (e) => isMaestroError(e) && e.code === 'COMMAND_FAILED' && /no pointer is held/.test(e.message))
+    md.close()
+  })
+})
