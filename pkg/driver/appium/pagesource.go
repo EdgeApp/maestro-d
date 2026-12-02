@@ -435,6 +435,62 @@ func matchesText(pattern string, texts ...string) bool {
 	return false
 }
 
+// BestTextMatches keeps the candidates that match a literal text selector
+// best: the whole text as written, else the whole text in any case, else the
+// text inside a longer one as written, else in any case. So "BALL" wins over
+// "Undo Ball" wherever each sits on the page, as the exact queries the
+// driver tries before its contains queries would have it. A regex, or no
+// text, keeps every candidate.
+func BestTextMatches(candidates []*ParsedElement, text, platform string) []*ParsedElement {
+	if text == "" || looksLikeRegex(text) {
+		return candidates
+	}
+	best := 0
+	var kept []*ParsedElement
+	for _, elem := range candidates {
+		texts := []string{elem.Text, elem.ContentDesc, elem.HintText}
+		if platform == "ios" {
+			texts = []string{elem.Label, elem.Name, elem.Value, elem.PlaceholderValue}
+		}
+		rank := textMatchRank(text, texts...)
+		switch {
+		case rank > best:
+			best, kept = rank, []*ParsedElement{elem}
+		case rank == best && rank > 0:
+			kept = append(kept, elem)
+		}
+	}
+	if len(kept) == 0 {
+		return candidates
+	}
+	return kept
+}
+
+// textMatchRank is how well a literal text matches the best of an element's
+// texts: 4 the whole text as written, 3 in any case, 2 inside it as written,
+// 1 in any case, 0 not at all. A newline reads as a space.
+func textMatchRank(pattern string, texts ...string) int {
+	rank := 0
+	for _, text := range texts {
+		if text == "" {
+			continue
+		}
+		for _, t := range []string{text, strings.ReplaceAll(text, "\n", " ")} {
+			switch {
+			case t == pattern:
+				rank = max(rank, 4)
+			case strings.EqualFold(t, pattern):
+				rank = max(rank, 3)
+			case strings.Contains(t, pattern):
+				rank = max(rank, 2)
+			case containsIgnoreCase(t, pattern):
+				rank = max(rank, 1)
+			}
+		}
+	}
+	return rank
+}
+
 func containsIgnoreCase(s, substr string) bool {
 	return strings.Contains(strings.ToLower(s), strings.ToLower(substr))
 }

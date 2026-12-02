@@ -506,11 +506,12 @@ func (d *Driver) findElementDirect(sel flow.Selector) (*core.ElementInfo, error)
 	// Try text using native platform strategies (fast)
 	if sel.Text != "" {
 		if d.platform == "ios" {
-			// iOS: use -ios predicate string (check label, name, and value to match page source behavior)
-			escaped := escapeIOSPredicateString(sel.Text)
-			predicate := fmt.Sprintf(`label CONTAINS[c] "%s" OR name CONTAINS[c] "%s" OR value CONTAINS[c] "%s"`, escaped, escaped, escaped)
-			if elemID, err := d.client.FindElement("-ios predicate string", predicate); err == nil && elemID != "" {
-				return d.getElementInfo(elemID)
+			// iOS: -ios predicate strings over label, name and value, as page
+			// source matches them, best match first (iosTextPredicates).
+			for _, predicate := range iosTextPredicates(sel.Text) {
+				if elemID, err := d.client.FindElement("-ios predicate string", predicate); err == nil && elemID != "" {
+					return d.getElementInfo(elemID)
+				}
 			}
 		} else {
 			// Android: use UiAutomator selectors (much faster than page source)
@@ -553,16 +554,15 @@ func (d *Driver) findElementDirect(sel flow.Selector) (*core.ElementInfo, error)
 				}
 
 				// Something matches. Now prefer the most specific form, since
-				// several elements can qualify and exact should win over
-				// substring, and text over description.
-				for _, uiSelector := range []string{
-					fmt.Sprintf(`new UiSelector().text("%s")`, escaped),
-					fmt.Sprintf(`new UiSelector().textContains("%s")`, escaped),
-					fmt.Sprintf(`new UiSelector().description("%s")`, escaped),
-					fmt.Sprintf(`new UiSelector().descriptionContains("%s")`, escaped),
-				} {
-					if elemID, err := d.client.FindElement("-android uiautomator", uiSelector); err == nil && elemID != "" {
-						return d.getElementInfo(elemID)
+				// several elements can qualify: an exact match wins over a
+				// substring one whichever attribute carries it, and text over
+				// description within a tier. The last tier is the probes'.
+				tiers := androidTextTiers(sel.Text)
+				for _, tier := range tiers[:len(tiers)-1] {
+					for _, body := range tier {
+						if elemID, err := d.client.FindElement("-android uiautomator", "new UiSelector()"+body); err == nil && elemID != "" {
+							return d.getElementInfo(elemID)
+						}
 					}
 				}
 
@@ -622,6 +622,11 @@ func (d *Driver) findElementByPageSource(sel flow.Selector) (*core.ElementInfo, 
 	candidates := FilterBySelector(elements, sel, platform)
 	if len(candidates) == 0 {
 		return nil, fmt.Errorf("no elements match selector")
+	}
+	// Only the best text matches: "BALL" over "Undo Ball". An index counts
+	// every match, so it keeps them all.
+	if sel.Index == "" {
+		candidates = BestTextMatches(candidates, sel.Text, platform)
 	}
 
 	// Prioritize clickable, then select by index or deepest
@@ -708,49 +713,31 @@ func (d *Driver) findElementForTap(sel flow.Selector, timeout time.Duration) (*c
 	}
 }
 
-// findElementForTapDirect finds element for tap, trying clickable first then fallback to page source.
+// findElementForTapDirect finds the element a tap with a text selector means
+// on Android: the best-matching element (androidTextTiers), clickable ones
+// first within a tier. When the best tier's element is not clickable itself
+// (React Native's text inside a pressable), page source finds it and its
+// clickable parent. A worse match is never tapped while a better one is on
+// screen: `tapOn: BALL` taps "BALL", not a clickable "Undo Ball", as WDA's
+// exact predicate before its CONTAINS and uiautomator2's case-sensitive
+// strategies before its case-insensitive ones see to.
 func (d *Driver) findElementForTapDirect(sel flow.Selector) (*core.ElementInfo, error) {
-	escaped := escapeUIAutomatorString(sel.Text)
-	ciPattern := fmt.Sprintf(`(?is).*\Q%s\E.*`, escaped)
+	// A regex has no UiAutomator form that agrees with Go's: page source decides.
+	if looksLikeRegex(sel.Text) {
+		return d.findElementByPageSource(sel)
+	}
+	tiers := androidTextTiers(sel.Text)
 
-	// Step 1: Try clickable elements first — case-sensitive, then case-insensitive fallback
-	uiSelector := fmt.Sprintf(`new UiSelector().textContains("%s").clickable(true)`, escaped)
-	if elemID, err := d.client.FindElement("-android uiautomator", uiSelector); err == nil && elemID != "" {
-		return d.getElementInfo(elemID)
+	// The last tier (any case, inside a longer text) matches whatever any
+	// other tier does: when it finds nothing, nothing else can.
+	exists := false
+	for _, body := range tiers[len(tiers)-1] {
+		if elemID, err := d.client.FindElement("-android uiautomator", "new UiSelector()"+body); err == nil && elemID != "" {
+			exists = true
+			break
+		}
 	}
-	uiSelector = fmt.Sprintf(`new UiSelector().descriptionContains("%s").clickable(true)`, escaped)
-	if elemID, err := d.client.FindElement("-android uiautomator", uiSelector); err == nil && elemID != "" {
-		return d.getElementInfo(elemID)
-	}
-	// Case-insensitive clickable fallback
-	uiSelector = fmt.Sprintf(`new UiSelector().textMatches("%s").clickable(true)`, ciPattern)
-	if elemID, err := d.client.FindElement("-android uiautomator", uiSelector); err == nil && elemID != "" {
-		return d.getElementInfo(elemID)
-	}
-	uiSelector = fmt.Sprintf(`new UiSelector().descriptionMatches("%s").clickable(true)`, ciPattern)
-	if elemID, err := d.client.FindElement("-android uiautomator", uiSelector); err == nil && elemID != "" {
-		return d.getElementInfo(elemID)
-	}
-
-	// Step 2: Check if text exists at all (without clickable filter)
-	uiSelector = fmt.Sprintf(`new UiSelector().textContains("%s")`, escaped)
-	_, textExistsErr := d.client.FindElement("-android uiautomator", uiSelector)
-
-	if textExistsErr != nil {
-		uiSelector = fmt.Sprintf(`new UiSelector().descriptionContains("%s")`, escaped)
-		_, textExistsErr = d.client.FindElement("-android uiautomator", uiSelector)
-	}
-	if textExistsErr != nil {
-		// Case-insensitive fallback
-		uiSelector = fmt.Sprintf(`new UiSelector().textMatches("%s")`, ciPattern)
-		_, textExistsErr = d.client.FindElement("-android uiautomator", uiSelector)
-	}
-	if textExistsErr != nil {
-		uiSelector = fmt.Sprintf(`new UiSelector().descriptionMatches("%s")`, ciPattern)
-		_, textExistsErr = d.client.FindElement("-android uiautomator", uiSelector)
-	}
-
-	if textExistsErr != nil {
+	if !exists {
 		// Text not found via UiAutomator - try page source as fallback
 		// (handles hint text, content-desc, etc. that UiAutomator misses)
 		info, err := d.findElementByPageSource(sel)
@@ -761,8 +748,56 @@ func (d *Driver) findElementForTapDirect(sel flow.Selector) (*core.ElementInfo, 
 		return nil, fmt.Errorf("element with text '%s' not found", sel.Text)
 	}
 
-	// Step 3: Text exists but not clickable → use page source with parent lookup
+	for i, tier := range tiers {
+		for _, body := range tier {
+			uiSelector := "new UiSelector()" + body + ".clickable(true)"
+			if elemID, err := d.client.FindElement("-android uiautomator", uiSelector); err == nil && elemID != "" {
+				return d.getElementInfo(elemID)
+			}
+		}
+		if i == len(tiers)-1 {
+			break // Known to match, and not clickable.
+		}
+		for _, body := range tier {
+			if elemID, err := d.client.FindElement("-android uiautomator", "new UiSelector()"+body); err == nil && elemID != "" {
+				// Matched at this tier, but not clickable itself.
+				return d.findElementByPageSource(sel)
+			}
+		}
+	}
+
+	// Text exists but not clickable → use page source with parent lookup
 	return d.findElementByPageSource(sel)
+}
+
+// androidTextTiers are the UiAutomator selector bodies for a literal text,
+// best match first: the whole text as written, the whole text in any case,
+// the text inside a longer one as written, then in any case. Within a tier
+// the element's text comes before its description. UiAutomator's
+// textMatches and descriptionMatches match the whole attribute.
+func androidTextTiers(text string) [][]string {
+	escaped := escapeUIAutomatorString(text)
+	whole := fmt.Sprintf(`(?is)\Q%s\E`, escaped)
+	inside := fmt.Sprintf(`(?is).*\Q%s\E.*`, escaped)
+	return [][]string{
+		{fmt.Sprintf(`.text("%s")`, escaped), fmt.Sprintf(`.description("%s")`, escaped)},
+		{fmt.Sprintf(`.textMatches("%s")`, whole), fmt.Sprintf(`.descriptionMatches("%s")`, whole)},
+		{fmt.Sprintf(`.textContains("%s")`, escaped), fmt.Sprintf(`.descriptionContains("%s")`, escaped)},
+		{fmt.Sprintf(`.textMatches("%s")`, inside), fmt.Sprintf(`.descriptionMatches("%s")`, inside)},
+	}
+}
+
+// iosTextPredicates are the -ios predicate strings for a text over label,
+// name and value, best match first, as WDA tries them: the whole text as
+// written, the whole text in any case, then the text inside a longer one in
+// any case.
+func iosTextPredicates(text string) []string {
+	escaped := escapeIOSPredicateString(text)
+	var out []string
+	for _, op := range []string{"==", "==[c]", "CONTAINS[c]"} {
+		out = append(out, fmt.Sprintf(`label %[1]s "%[2]s" OR name %[1]s "%[2]s" OR value %[1]s "%[2]s"`, op, escaped))
+	}
+	return out
 }
 
 // findElementForTapIOS finds element for tap on iOS, prioritizing clickable elements.
@@ -774,12 +809,12 @@ func (d *Driver) findElementForTapDirect(sel flow.Selector) (*core.ElementInfo, 
 //
 //	(SortClickableFirst + GetClickableElement).
 func (d *Driver) findElementForTapIOS(sel flow.Selector) (*core.ElementInfo, error) {
-	escaped := escapeIOSPredicateString(sel.Text)
-
-	// Step 1: Try exact match (fast path — returns Appium element ID)
-	exactPredicate := fmt.Sprintf(`label ==[c] "%s" OR name ==[c] "%s" OR value ==[c] "%s"`, escaped, escaped, escaped)
-	if elemID, err := d.client.FindElement("-ios predicate string", exactPredicate); err == nil && elemID != "" {
-		return d.getElementInfo(elemID)
+	// Step 1: Try exact match, as written and then in any case (fast path —
+	// returns Appium element ID)
+	for _, predicate := range iosTextPredicates(sel.Text)[:2] {
+		if elemID, err := d.client.FindElement("-ios predicate string", predicate); err == nil && elemID != "" {
+			return d.getElementInfo(elemID)
+		}
 	}
 
 	// Step 2: Page source with clickable prioritization
