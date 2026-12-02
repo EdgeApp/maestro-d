@@ -927,7 +927,7 @@ func (d *Driver) openLink(step *flow.OpenLinkStep) *core.CommandResult {
 	// For now, we use the standard Appium approach which respects system defaults
 
 	if d.platform == "ios" {
-		if err := d.client.OpenURL(step.Link); err != nil {
+		if err := d.openIOSLink(step); err != nil {
 			return errorResult(err, fmt.Sprintf("Failed to open link: %s", step.Link))
 		}
 	} else if err := d.openAndroidLink(step); err != nil {
@@ -956,6 +956,30 @@ func (d *Driver) openLink(step *flow.OpenLinkStep) *core.CommandResult {
 // cloud phone's Chrome session failed every openLink that way). POST /url,
 // the default handler, is the fallback when Chrome refuses the link (a
 // device without Chrome).
+// openIOSLink opens a link on iOS (maestro-d). An http(s) link meant for the
+// app goes to it through XCUITest's `mobile: deepLink` with its bundle id:
+// on a real iPhone Appium's POST /url types the link into Safari's address
+// bar, and iOS never hands a typed URL to its universal-link app, so the
+// app's own web links opened Safari's page instead (AWS Device Farm). With
+// the browser flag, or no app known, or a server without deepLink, the
+// link goes through POST /url as before. Custom-scheme links keep POST
+// /url, which Safari hands to the app.
+func (d *Driver) openIOSLink(step *flow.OpenLinkStep) error {
+	bundle := step.AppID
+	if bundle == "" {
+		bundle = d.sessionAppID()
+	}
+	browser := step.Browser != nil && *step.Browser
+	if isWebLink(step.Link) && !browser && bundle != "" {
+		_, err := d.client.ExecuteMobile("deepLink", map[string]interface{}{"url": step.Link, "bundleId": bundle})
+		if err == nil {
+			return nil
+		}
+		logger.Warn("mobile: deepLink %s in %s refused (%v); opening it through Safari", step.Link, bundle, err)
+	}
+	return d.client.OpenURL(step.Link)
+}
+
 func (d *Driver) openAndroidLink(step *flow.OpenLinkStep) error {
 	web := isWebLink(step.Link)
 	pkg := step.AppID
