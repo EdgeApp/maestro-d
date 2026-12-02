@@ -59,6 +59,13 @@ func newTestEnv(t *testing.T, stepDelay time.Duration) *testEnv {
 	env.s.info = Info{Name: env.s.cfg.Name, PID: os.Getpid(), APIVersion: APIVersion, Version: "test"}
 	hs := httptest.NewServer(env.s.Handler())
 	t.Cleanup(hs.Close)
+	// Registered after the temp dirs, so it runs before they are removed: a
+	// device still attached writes its report while it detaches, and the
+	// test's reports dir must be finished before TempDir deletes it.
+	t.Cleanup(func() {
+		env.s.Shutdown("test")
+		<-env.s.Done()
+	})
 	env.c = NewHTTPClient(hs.URL, "", nil)
 	return env
 }
