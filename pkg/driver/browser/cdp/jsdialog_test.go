@@ -458,7 +458,7 @@ func TestJavascriptDialogDescribe(t *testing.T) {
 		readDialogStep("beforeunload", 0): "javascriptDialog: beforeunload",
 		answerStep(false, ""):             "answerJavascriptDialog: dismiss",
 		answerStep(true, ""):              "answerJavascriptDialog: accept",
-		&flow.AnswerJavascriptDialogStep{Accept: &yes, PromptText: "Ada"}: `answerJavascriptDialog: accept with "Ada"`,
+		&flow.AnswerJavascriptDialogStep{Accept: &yes, PromptText: "Ada"}: `answerJavascriptDialog: accept with "<redacted, 3 chars>"`,
 	} {
 		if got := step.Describe(); got != want {
 			t.Errorf("Describe = %q, want %q", got, want)

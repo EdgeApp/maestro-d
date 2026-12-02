@@ -22,7 +22,12 @@ import (
 )
 
 // tapOn taps on an element. Rod's Click() handles scroll+stable+interactable+enabled.
+// A point with no selector (tapOn: {point: "50%, 50%"}) taps the viewport
+// there, as tapOnPoint does.
 func (d *Driver) tapOn(step *flow.TapOnStep) *core.CommandResult {
+	if point := tapPoint(step); point != "" && step.Selector.IsEmpty() {
+		return d.tapOnPoint(&flow.TapOnPointStep{BaseStep: step.BaseStep, Point: point, LongPress: step.LongPress, DurationMs: step.DurationMs})
+	}
 	elem, info, err := d.findElement(step.Selector, isOptional(step.Selector.Optional), step.TimeoutMs)
 	if err != nil {
 		return errorResult(err, fmt.Sprintf("Failed to find element %s", step.Selector.DescribeQuoted()))
@@ -52,6 +57,21 @@ func (d *Driver) tapOn(step *flow.TapOnStep) *core.CommandResult {
 			return errorResult(err, "Failed to select option")
 		}
 		return successResult(fmt.Sprintf("Selected option %s", step.Selector.DescribeQuoted()), info)
+	}
+
+	// A point on a selector is relative to the element's bounds, as on
+	// the other drivers: it goes through coordinates, since the element
+	// click always lands on the centre.
+	if p := tapPoint(step); p != "" && info != nil {
+		x, y, perr := core.PointInBounds(p, info.Bounds)
+		if perr != nil {
+			return errorResult(perr, fmt.Sprintf("Invalid point coordinates: %v", perr))
+		}
+		r := d.tapOnPoint(&flow.TapOnPointStep{BaseStep: step.BaseStep, X: x, Y: y, LongPress: step.LongPress, DurationMs: step.DurationMs})
+		if r.Success {
+			r.Element = info
+		}
+		return r
 	}
 
 	// Iframe / shadow-root branch: when the element lives inside an iframe,
@@ -99,6 +119,33 @@ func (d *Driver) tapOn(step *flow.TapOnStep) *core.CommandResult {
 	}
 
 	return successResult(fmt.Sprintf("Tapped on %s", desc), info)
+}
+
+// centerElement scrolls elem to the middle of the viewport (and of every
+// scrolling ancestor) with scrollIntoView, then finds it again so its bounds
+// are where it now is. nil when the scroll failed.
+func (d *Driver) centerElement(elem *rod.Element, sel flow.Selector) (*rod.Element, *core.ElementInfo) {
+	if _, err := elem.Eval(`() => this.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'})`); err != nil {
+		return nil, nil
+	}
+	time.Sleep(centerSettle)
+	again, info, err := d.findElementOnce(sel)
+	if err != nil || again == nil {
+		return nil, nil
+	}
+	return again, info
+}
+
+// centerSettle lets the page lay out after centerElement's scroll.
+var centerSettle = 100 * time.Millisecond
+
+// tapPoint is a tapOn's point: the step's own, else its selector's (both
+// read the same `point:` key).
+func tapPoint(step *flow.TapOnStep) string {
+	if p := strings.TrimSpace(step.Point); p != "" {
+		return p
+	}
+	return strings.TrimSpace(step.Selector.Point)
 }
 
 // clickWaitGaveUp reports whether a native click's error is its wait giving
@@ -838,6 +885,14 @@ func (d *Driver) scrollUntilVisible(step *flow.ScrollUntilVisibleStep) *core.Com
 	partiallyVisible := false
 	for i := 0; i < maxScrolls; i++ {
 		elem, info, err := d.findElementOnce(step.Element)
+		if step.CenterElement && err == nil && elem != nil {
+			// centerElement: scroll the element itself to the middle of
+			// the viewport, the way the mobile drivers centre it, and read
+			// it again where it now is.
+			if centred, cinfo := d.centerElement(elem, step.Element); centred != nil {
+				elem, info = centred, cinfo
+			}
+		}
 		if err == nil && info != nil && info.Visible {
 			// Visible in the DOM is not enough on the top frame: an element
 			// below the fold passes every CSS visibility check, so without a
@@ -911,8 +966,8 @@ func (d *Driver) scrollUntilVisible(step *flow.ScrollUntilVisibleStep) *core.Com
 // element and uses its center.
 func (d *Driver) resolveDragEnd(sel flow.Selector, timeoutMs int) (float64, float64, *core.ElementInfo, error) {
 	if sel.Point != "" && sel.IsEmpty() {
-		x, y, err := core.ParsePointCoords(sel.Point, d.viewportW, d.viewportH)
-		return float64(x), float64(y), nil, err
+		x, y, err := parseCSSPoint(sel.Point, d.viewportW, d.viewportH)
+		return x, y, nil, err
 	}
 	_, info, err := d.findElement(sel, false, timeoutMs)
 	if err != nil {
@@ -920,6 +975,27 @@ func (d *Driver) resolveDragEnd(sel flow.Selector, timeoutMs int) (float64, floa
 	}
 	cx, cy := info.Bounds.Center()
 	return float64(cx), float64(cy), info, nil
+}
+
+// parseCSSPoint reads a point in the viewport: "x, y" in CSS pixels, which
+// may be fractional ("120.5, 88.25"), since a page lays out on fractions and
+// CDP takes them, or "x%, y%" as everywhere else.
+func parseCSSPoint(point string, w, h int) (float64, float64, error) {
+	xs, ys, ok := strings.Cut(point, ",")
+	xs, ys = strings.TrimSpace(xs), strings.TrimSpace(ys)
+	if ok && !strings.HasSuffix(xs, "%") && !strings.HasSuffix(ys, "%") && (strings.Contains(xs, ".") || strings.Contains(ys, ".")) {
+		x, xerr := strconv.ParseFloat(xs, 64)
+		y, yerr := strconv.ParseFloat(ys, 64)
+		if xerr != nil || yerr != nil {
+			return 0, 0, fmt.Errorf("invalid point %q: expected 'x, y' in CSS pixels or 'x%%, y%%'", point)
+		}
+		if x < 0 || x > float64(w) || y < 0 || y > float64(h) {
+			return 0, 0, fmt.Errorf("point (%g, %g) is outside the %dx%d viewport", x, y, w, h)
+		}
+		return x, y, nil
+	}
+	x, y, err := core.ParsePointCoords(point, w, h)
+	return float64(x), float64(y), err
 }
 
 // dragAndDrop long-presses at the source, drags to the target in interpolated
@@ -1859,7 +1935,13 @@ func (d *Driver) loadAuthState(step *flow.LoadAuthStateStep) *core.CommandResult
 		step.Path, len(state.Cookies), len(state.LocalStorage), len(state.SessionStorage)), nil)
 }
 
-// uploadFile sets files on a file input element.
+// uploadFile gives files to a file input. The selector may name the input
+// itself (hidden or not), a label or container holding one, or a control
+// that opens a file chooser (a button calling input.click()): the control
+// is clicked and the chooser it opens, which the tab intercepts
+// (filechooser.go), is filled. With no selector, a chooser an earlier step
+// opened is filled, else one that opens within the step's timeout, else the
+// page's only file input.
 func (d *Driver) uploadFile(step *flow.UploadFileStep) *core.CommandResult {
 	paths := step.Paths
 	if step.Path != "" {
@@ -1870,22 +1952,96 @@ func (d *Driver) uploadFile(step *flow.UploadFileStep) *core.CommandResult {
 	}
 
 	// Verify files exist
-	for _, p := range paths {
+	abs := make([]string, len(paths))
+	for i, p := range paths {
 		if _, err := os.Stat(p); err != nil {
 			return errorResult(fmt.Errorf("uploadFile: file not found: %s", p), "")
 		}
+		a, err := filepath.Abs(p)
+		if err != nil {
+			return errorResult(fmt.Errorf("uploadFile: %s: %w", p, err), "")
+		}
+		abs[i] = a
+	}
+	page := d.page
+	d.watchFileChoosers(page)
+	wait := uploadChooserWait
+	if step.TimeoutMs > 0 {
+		wait = time.Duration(step.TimeoutMs) * time.Millisecond
+	}
+
+	if step.Selector.IsEmpty() {
+		if e := d.awaitChooser(page, -1, wait); e != nil {
+			return d.fillChooser(page, e, abs, "the open file chooser", nil)
+		}
+		inputs, err := page.Elements(`input[type=file]`)
+		if err != nil || len(inputs) != 1 {
+			return errorResult(fmt.Errorf("uploadFile: no file chooser opened within %v and the page has %d file inputs; name the input or the control that opens the chooser", wait, len(inputs)), "")
+		}
+		if err := inputs[0].SetFiles(abs); err != nil {
+			return errorResult(fmt.Errorf("uploadFile: %w", err), "")
+		}
+		return successResult(fmt.Sprintf("Uploaded %d file(s) to the page's file input", len(abs)), nil)
 	}
 
 	elem, info, err := d.findElement(step.Selector, false, step.TimeoutMs)
 	if err != nil {
 		return errorResult(err, fmt.Sprintf("Failed to find file input %s", step.Selector.DescribeQuoted()))
 	}
+	desc := step.Selector.DescribeQuoted()
 
-	if err := elem.SetFiles(paths); err != nil {
-		return errorResult(fmt.Errorf("uploadFile: %w", err), "")
+	// The input itself, or the one a label or container holds.
+	if input := fileInputOf(elem); input != nil {
+		if err := input.SetFiles(abs); err != nil {
+			return errorResult(fmt.Errorf("uploadFile: %w", err), "")
+		}
+		return successResult(fmt.Sprintf("Uploaded %d file(s) to %s", len(abs), desc), info)
 	}
 
-	return successResult(fmt.Sprintf("Uploaded %d file(s) to %s", len(paths), step.Selector.DescribeQuoted()), info)
+	// A control that opens a chooser: click it and fill what it opens.
+	mark := d.chooserMark(page)
+	if err := nativeClick(elem, defaultClickTimeout); err != nil {
+		return errorResult(err, fmt.Sprintf("uploadFile: failed to click %s: %v", desc, err))
+	}
+	e := d.awaitChooser(page, mark, wait)
+	if e == nil {
+		return errorResult(fmt.Errorf("uploadFile: clicking %s opened no file chooser within %v", desc, wait), "")
+	}
+	return d.fillChooser(page, e, abs, desc, info)
+}
+
+// uploadChooserWait is how long uploadFile waits for a file chooser.
+var uploadChooserWait = 5 * time.Second
+
+// fillChooser gives files to the input whose chooser e opened.
+func (d *Driver) fillChooser(page *rod.Page, e *proto.PageFileChooserOpened, files []string, what string, info *core.ElementInfo) *core.CommandResult {
+	if e.Mode == proto.PageFileChooserOpenedModeSelectSingle && len(files) > 1 {
+		return errorResult(fmt.Errorf("uploadFile: %s takes one file, not %d", what, len(files)), "")
+	}
+	if err := (proto.DOMSetFileInputFiles{Files: files, BackendNodeID: e.BackendNodeID}).Call(page); err != nil {
+		return errorResult(fmt.Errorf("uploadFile: %w", err), "")
+	}
+	return successResult(fmt.Sprintf("Uploaded %d file(s) through %s", len(files), what), info)
+}
+
+// fileInputOf is elem when it is a file input, else the file input a label
+// names or elem contains, else nil.
+func fileInputOf(elem *rod.Element) *rod.Element {
+	obj, err := elem.Evaluate(rod.Eval(`() => {
+		const isFile = (n) => n && n.tagName === 'INPUT' && (n.type || '').toLowerCase() === 'file';
+		if (isFile(this)) return this;
+		if (this.tagName === 'LABEL' && isFile(this.control)) return this.control;
+		const inner = this.querySelectorAll ? this.querySelectorAll('input[type=file]') : [];
+		return inner.length === 1 ? inner[0] : null;
+	}`).ByObject())
+	if err != nil || obj == nil || obj.ObjectID == "" {
+		return nil
+	}
+	input, err := elem.Page().ElementFromObject(obj)
+	if err != nil {
+		return nil
+	}
+	return input
 }
 
 // waitForDownload waits for a browser download to complete.

@@ -106,6 +106,7 @@ func (d *Driver) watchDialogs(page *rod.Page) {
 	}
 	pd.watched = true
 	t.mu.Unlock()
+	d.watchFileChoosers(page) // maestro-d: every tab set up here intercepts its file choosers too
 	wait := page.EachEvent(
 		func(e *proto.PageJavascriptDialogOpening) bool {
 			d.dialogOpened(page, e)
