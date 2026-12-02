@@ -691,7 +691,16 @@ func (d *Driver) findElementForTap(sel flow.Selector, timeout time.Duration) (*c
 		var info *core.ElementInfo
 		var err error
 
-		if sel.Text != "" && d.platform == "ios" {
+		if sel.Text != "" && textNarrowedFurther(sel) {
+			// A text with an id or a state filter means the element with
+			// all of them, and the text queries below answer for the text
+			// alone: on a Device Farm iPhone, `tapOn {id: settings-pill-button,
+			// text: Sign in}` tapped the "Sign in" title above the form, the
+			// first element whose label matched. Page source checks every
+			// field together, as findElementDirect does for a find
+			// (maestro-d).
+			info, err = d.findElementByPageSource(sel)
+		} else if sel.Text != "" && d.platform == "ios" {
 			// iOS: exact match first, then page source with clickable prioritization
 			info, err = d.findElementForTapIOS(sel)
 		} else if sel.Text != "" && d.platform != "ios" {
@@ -711,6 +720,12 @@ func (d *Driver) findElementForTap(sel flow.Selector, timeout time.Duration) (*c
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
+}
+
+// textNarrowedFurther reports whether a selector asks for more than its text:
+// an id or a state filter that the element must also have (maestro-d).
+func textNarrowedFurther(sel flow.Selector) bool {
+	return sel.ID != "" || sel.Enabled != nil || sel.Selected != nil || sel.Focused != nil || sel.Checked != nil
 }
 
 // findElementForTapDirect finds the element a tap with a text selector means

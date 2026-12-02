@@ -2531,7 +2531,7 @@ func TestInputText_AndroidTypesIntoActiveElement(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		path := r.URL.Path
 		switch {
-		case strings.HasSuffix(path, "/element/active") && r.Method == "POST":
+		case strings.HasSuffix(path, "/element/active") && r.Method == "GET":
 			writeJSON(w, map[string]interface{}{
 				"value": map[string]interface{}{"element-6066-11e4-a52e-4f735466cecf": "focused-1"},
 			})
@@ -2570,7 +2570,7 @@ func TestInputText_AndroidFallsBackToBlindKeys(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		path := r.URL.Path
 		switch {
-		case strings.HasSuffix(path, "/element/active") && r.Method == "POST":
+		case strings.HasSuffix(path, "/element/active") && r.Method == "GET":
 			w.WriteHeader(http.StatusNotFound)
 			writeJSON(w, map[string]interface{}{"value": map[string]interface{}{"error": "no such element"}})
 		case strings.HasSuffix(path, "/actions"):
