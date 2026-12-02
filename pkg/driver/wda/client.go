@@ -14,6 +14,7 @@ import (
 
 	"github.com/devicelab-dev/maestro-runner/pkg/core"
 	"github.com/devicelab-dev/maestro-runner/pkg/logger"
+	"github.com/devicelab-dev/maestro-runner/pkg/tracelog"
 )
 
 // Client is an HTTP client for WebDriverAgent.
@@ -736,10 +737,15 @@ func (c *Client) postWith(hc *http.Client, path string, body interface{}) (map[s
 		}
 		reqBody = bytes.NewReader(data)
 		// Only the start is logged; a media upload's body is megabytes.
-		if len(data) > 100 {
-			bodyStr = string(data[:100]) + "..."
+		// Typed text (/wda/keys, an element's value) never reaches the log:
+		// it may be a password.
+		if len(data) > 64<<10 {
+			bodyStr = fmt.Sprintf("<%d bytes>", len(data))
 		} else {
-			bodyStr = string(data)
+			bodyStr = tracelog.Redact(data)
+		}
+		if len(bodyStr) > 100 {
+			bodyStr = bodyStr[:100] + "..."
 		}
 	}
 

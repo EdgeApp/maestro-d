@@ -61,7 +61,7 @@ func (s *AnswerJavascriptDialogStep) Describe() string {
 		return "answerJavascriptDialog: dismiss"
 	}
 	if s.PromptText != "" {
-		return fmt.Sprintf("answerJavascriptDialog: accept with %q", s.PromptText)
+		return fmt.Sprintf("answerJavascriptDialog: accept with %q", RedactText(s.PromptText))
 	}
 	return "answerJavascriptDialog: accept"
 }

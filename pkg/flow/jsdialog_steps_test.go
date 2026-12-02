@@ -36,7 +36,7 @@ func TestJavascriptDialogSteps_Parse(t *testing.T) {
 		}
 	}
 	s, err = ParseStep([]byte("answerJavascriptDialog:\n  accept: true\n  promptText: Grace"), "t")
-	if a, ok := s.(*AnswerJavascriptDialogStep); err != nil || !ok || !a.Accepts() || a.PromptText != "Grace" || a.Describe() != `answerJavascriptDialog: accept with "Grace"` {
+	if a, ok := s.(*AnswerJavascriptDialogStep); err != nil || !ok || !a.Accepts() || a.PromptText != "Grace" || a.Describe() != `answerJavascriptDialog: accept with "<redacted, 5 chars>"` {
 		t.Fatalf("%#v %v", s, err)
 	}
 }

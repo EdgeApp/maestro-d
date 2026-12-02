@@ -130,9 +130,10 @@ func extractParams(step flow.Step) *CommandParams {
 		hasContent = true
 	}
 
-	// Extract text for input steps
+	// Extract text for input steps: its length, never the text, which may
+	// be a password.
 	if s, ok := step.(*flow.InputTextStep); ok && s.Text != "" {
-		params.Text = s.Text
+		params.Text = flow.RedactText(s.Text)
 		hasContent = true
 	}
 

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/devicelab-dev/maestro-runner/pkg/logger"
+	"github.com/devicelab-dev/maestro-runner/pkg/tracelog"
 )
 
 // W3C WebDriver element identifier key (standard constant)
@@ -876,7 +877,9 @@ func (c *Client) requestContext(ctx context.Context, method, path string, body i
 			return nil, err
 		}
 		bodyReader = bytes.NewReader(jsonBody)
-		bodyStr = string(jsonBody)
+		// Typed text (an element's value, a key action's value) never
+		// reaches the log: it may be a password.
+		bodyStr = tracelog.Redact(jsonBody)
 		if len(bodyStr) > 100 {
 			bodyStr = bodyStr[:100] + "..."
 		}

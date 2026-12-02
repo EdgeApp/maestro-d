@@ -580,9 +580,32 @@ func TestInputTextStep_Describe(t *testing.T) {
 		BaseStep: BaseStep{StepType: StepInputText},
 		Text:     "user@example.com",
 	}
-	expected := `inputText: "user@example.com"`
+	// The typed text is never described: it may be a password.
+	expected := `inputText: "<redacted, 16 chars>"`
 	if got := s.Describe(); got != expected {
 		t.Errorf("Describe() = %q, want %q", got, expected)
+	}
+}
+
+func TestTypedTexts(t *testing.T) {
+	cases := []struct {
+		step Step
+		want []string
+	}{
+		{&InputTextStep{Text: "hunter22"}, []string{"hunter22"}},
+		{&InputTextStep{}, nil},
+		{&SetClipboardStep{Text: "copied secret"}, []string{"copied secret"}},
+		{&AnswerJavascriptDialogStep{PromptText: "Grace"}, []string{"Grace"}},
+		{&TapOnStep{Selector: Selector{Text: "Sign in"}}, nil},
+	}
+	for _, c := range cases {
+		got := TypedTexts(c.step)
+		if len(got) != len(c.want) || (len(got) == 1 && got[0] != c.want[0]) {
+			t.Errorf("TypedTexts(%T) = %q, want %q", c.step, got, c.want)
+		}
+	}
+	if got := RedactText("pässwörd"); got != "<redacted, 8 chars>" {
+		t.Errorf("RedactText counts characters, not bytes: %q", got)
 	}
 }
 
