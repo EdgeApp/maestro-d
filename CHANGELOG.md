@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.4.7 (2026-12-02)
+
 - fixed: On Android (`uiautomator2`), every `setOrientation` turns auto-rotate off (`settings put system accelerometer_rotation 0`) and writes `user_rotation`: PORTRAIT 0, LANDSCAPE and LANDSCAPE_LEFT 1, UPSIDE_DOWN 2, LANDSCAPE_RIGHT 3. PORTRAIT and LANDSCAPE went through UiAutomator's rotation and wrote neither, so the next turn of the phone undid them. After the turn the driver reads the screen size again (`wm size`, swapped in landscape once UiAutomator reports the display turned): it kept the portrait size and refused a landscape tap beyond 1080 px. Without adb, PORTRAIT and LANDSCAPE still go through UiAutomator.
 - fixed: Detaching an Android device (`uiautomator2` or `devicelab`), which a lease release does, leaves auto-rotate off and the screen in portrait (`accelerometer_rotation 0`, `user_rotation 0`), checked and written again up to three times. Stopping the on-device instrumentation ends its UiAutomation connection, which restores the rotation state it found when it connected; on a Pixel 8 on Android 16 that turned auto-rotate back on at every lease and release. `maestro-d test` ends the same way.
 - fixed: On Android 16, UiAutomator2 sometimes fails a page-source read with "Cannot set AccessibilityNodeInfo's field 'mSealed' to 'true'". The read is retried once after 250 ms.
