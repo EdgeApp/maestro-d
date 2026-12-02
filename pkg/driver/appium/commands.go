@@ -530,12 +530,31 @@ func isStaleElement(err error) bool {
 	return strings.Contains(m, "stale element") || strings.Contains(m, "not present in the current view")
 }
 
+// isUnknownAttribute reports whether err is XCUITest's refusal of an
+// attribute name it does not know (maestro-d).
+func isUnknownAttribute(err error) bool {
+	if err == nil {
+		return false
+	}
+	m := strings.ToLower(err.Error())
+	return strings.Contains(m, "attribute") && strings.Contains(m, "is unknown")
+}
+
 // waitForKeyboardFocus polls until the element has keyboard focus or timeout.
 // This handles the async gap between a coordinate tap and keyboard readiness.
+//
+// Appium 3's XCUITest (AWS Device Farm's iPhones on iOS 27) has no such
+// attribute and answers "The attribute 'hasKeyboardFocus' is unknown": that
+// answer never changes, so it ends the wait at once instead of costing ten
+// polls (1.6 s on Device Farm) before every inputText. Typing into the
+// element focuses it anyway (maestro-d).
 func (d *Driver) waitForKeyboardFocus(elementID string) {
 	for i := 0; i < 10; i++ {
 		val, err := d.client.GetElementAttribute(elementID, "hasKeyboardFocus")
 		if err == nil && val == "true" {
+			return
+		}
+		if isUnknownAttribute(err) {
 			return
 		}
 		time.Sleep(100 * time.Millisecond)
@@ -563,6 +582,11 @@ func (d *Driver) eraseText(step *flow.EraseTextStep) *core.CommandResult {
 	// Try optimized approach first (Clear or text replacement)
 	// This is much faster than pressing delete key N times (3 HTTP calls vs N calls)
 	activeElemID, err := d.client.GetActiveElement()
+	if (err != nil || activeElemID == "") && d.platform == "ios" && d.lastTappedElementID != "" {
+		// No active element reported: the field the last tap focused is
+		// the one being erased (maestro-d).
+		activeElemID, err = d.lastTappedElementID, nil
+	}
 	if err == nil && activeElemID != "" {
 		// Got active element - try to read its text
 		currentText, textErr := d.client.GetElementText(activeElemID)
@@ -604,6 +628,15 @@ func (d *Driver) eraseText(step *flow.EraseTextStep) *core.CommandResult {
 	// - Element doesn't support Clear() or Text()
 	// - Password fields that don't expose text
 	// - Custom input components
+	if d.platform == "ios" {
+		// iOS has no Android key codes: every press_keycode answered
+		// "unknown command" and erased nothing. The keyboard's delete key,
+		// all of them in one request (maestro-d).
+		if err := d.client.SendKeys(strings.Repeat("\b", chars)); err != nil {
+			return errorResult(err, "Failed to erase text")
+		}
+		return successResult(fmt.Sprintf("Erased %d characters", chars), nil)
+	}
 	for i := 0; i < chars; i++ {
 		if err := d.client.PressKeyCode(67); err != nil { // Android KEYCODE_DEL
 			logger.Warn("failed to press delete key on iteration %d: %v", i, err)

@@ -329,8 +329,16 @@ func (c *Client) FindElements(strategy, value string) ([]string, error) {
 }
 
 // GetActiveElement returns the currently focused element.
+//
+// W3C spells it GET /element/active (maestro-d). Appium 3, which AWS Device
+// Farm runs for iOS 27, answers the old JSONWP POST with "unknown command",
+// so every caller (eraseText, Android's inputText) found no element there.
+// A server that knows only the POST still gets it.
 func (c *Client) GetActiveElement() (string, error) {
-	resp, err := c.post(c.sessionPath()+"/element/active", nil)
+	resp, err := c.get(c.sessionPath() + "/element/active")
+	if err != nil && isUnknownCommand(err) {
+		resp, err = c.post(c.sessionPath()+"/element/active", nil)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -338,6 +346,16 @@ func (c *Client) GetActiveElement() (string, error) {
 		return extractElementID(value), nil
 	}
 	return "", fmt.Errorf("no active element")
+}
+
+// isUnknownCommand reports whether err is WebDriver's answer to a route the
+// server does not have (maestro-d).
+func isUnknownCommand(err error) bool {
+	if err == nil {
+		return false
+	}
+	m := strings.ToLower(err.Error())
+	return strings.Contains(m, "unknown command") || strings.Contains(m, "unknown method")
 }
 
 // ClickElement clicks an element using WebDriver standard endpoint.
