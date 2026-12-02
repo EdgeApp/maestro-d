@@ -171,3 +171,83 @@ func TestOpenLinkIOSUsesURL(t *testing.T) {
 		t.Fatalf("calls = %+v, want one POST /url", *calls)
 	}
 }
+
+func iosLinkDriver(server *httptest.Server) *Driver {
+	d := createTestAppiumDriver(server)
+	d.platform = "ios"
+	d.client.platform = "ios"
+	d.appID = "com.example.app"
+	return d
+}
+
+func TestOpenLinkIOSWebLinkGoesToTheApp(t *testing.T) {
+	server, calls := fakeLinkServer(t)
+	d := iosLinkDriver(server)
+	if r := d.openLink(&flow.OpenLinkStep{Link: "https://example.com/g/1"}); !r.Success {
+		t.Fatalf("openLink failed: %s", r.Message)
+	}
+	if len(*calls) != 1 || (*calls)[0].script != "mobile: deepLink" {
+		t.Fatalf("calls = %+v, want one mobile: deepLink", *calls)
+	}
+	if (*calls)[0].args["url"] != "https://example.com/g/1" || (*calls)[0].args["bundleId"] != "com.example.app" {
+		t.Fatalf("deepLink args = %v", (*calls)[0].args)
+	}
+}
+
+func TestOpenLinkIOSStepAppIDWins(t *testing.T) {
+	server, calls := fakeLinkServer(t)
+	d := iosLinkDriver(server)
+	if r := d.openLink(&flow.OpenLinkStep{Link: "https://example.com", AppID: "com.other.app"}); !r.Success {
+		t.Fatalf("openLink failed: %s", r.Message)
+	}
+	if len(*calls) != 1 || (*calls)[0].args["bundleId"] != "com.other.app" {
+		t.Fatalf("calls = %+v, want deepLink into com.other.app", *calls)
+	}
+}
+
+func TestOpenLinkIOSBrowserCustomSchemeAndNoAppUseURL(t *testing.T) {
+	yes := true
+	for name, tc := range map[string]struct {
+		step  flow.OpenLinkStep
+		appID string
+	}{
+		"browser":       {flow.OpenLinkStep{Link: "https://example.com", Browser: &yes}, "com.example.app"},
+		"custom scheme": {flow.OpenLinkStep{Link: "myapp://x"}, "com.example.app"},
+		"no app":        {flow.OpenLinkStep{Link: "https://example.com"}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server, calls := fakeLinkServer(t)
+			d := iosLinkDriver(server)
+			d.appID = tc.appID
+			step := tc.step
+			if r := d.openLink(&step); !r.Success {
+				t.Fatalf("openLink failed: %s", r.Message)
+			}
+			if len(*calls) != 1 || (*calls)[0].path != "url" || (*calls)[0].url != step.Link {
+				t.Fatalf("calls = %+v, want one POST /url", *calls)
+			}
+		})
+	}
+}
+
+func TestOpenLinkIOSDeepLinkRefusedFallsBackToURL(t *testing.T) {
+	var paths []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		paths = append(paths, r.URL.Path)
+		if strings.HasSuffix(r.URL.Path, "/execute/sync") {
+			w.WriteHeader(http.StatusInternalServerError)
+			writeJSON(w, map[string]interface{}{"value": map[string]interface{}{"error": "unknown method", "message": "deepLink is not supported"}})
+			return
+		}
+		writeJSON(w, map[string]interface{}{"value": nil})
+	}))
+	defer server.Close()
+	d := iosLinkDriver(server)
+	if r := d.openLink(&flow.OpenLinkStep{Link: "https://example.com"}); !r.Success {
+		t.Fatalf("openLink failed: %s", r.Message)
+	}
+	if len(paths) != 2 || !strings.HasSuffix(paths[1], "/url") {
+		t.Fatalf("paths = %v, want deepLink then POST /url", paths)
+	}
+}
