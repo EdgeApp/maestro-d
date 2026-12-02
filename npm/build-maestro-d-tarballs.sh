@@ -10,7 +10,11 @@
 #   npm/dist-maestro-d/<VERSION>/maestro-d-<VERSION>-<os>-<arch>.tar.gz
 #
 # holding one directory, maestro-d-<VERSION>-<os>-<arch>/, with bin/,
-# drivers/ and LICENSE. install.sh is copied next to them, and SHA256SUMS
+# drivers/, LICENSE and client/: the JavaScript client, the main npm
+# package's files (package.json, dist/, bin/, README.md) as `npm pack` of it
+# (maestro-d-<VERSION>.tgz) holds them, so a program can require it from
+# ~/.maestro-d/client without npm or a checkout. It has no dependencies of
+# its own. install.sh is copied next to them, and SHA256SUMS
 # covers every tarball and install.sh. It does not publish; the release
 # workflow attaches the directory's files to the GitHub release.
 set -euo pipefail
@@ -35,6 +39,15 @@ else
     TAR_OWNER=(--uid 0 --gid 0)
 fi
 
+CLIENT_TGZ="$OUT_DIR/maestro-d-$VERSION.tgz"
+if [ ! -f "$CLIENT_TGZ" ]; then
+    echo "Error: no $CLIENT_TGZ — run npm/build-maestro-d-npm.sh first" >&2
+    exit 1
+fi
+mkdir -p "$STAGE/client"
+tar -xzf "$CLIENT_TGZ" -C "$STAGE/client"
+[ -f "$STAGE/client/package/dist/cjs/index.js" ] || { echo "Error: $CLIENT_TGZ has no dist/cjs/index.js" >&2; exit 1; }
+
 mkdir -p "$OUT_DIR"
 found=0
 for dir in "$PLATFORMS_DIR"/maestro-d-*/; do
@@ -45,6 +58,7 @@ for dir in "$PLATFORMS_DIR"/maestro-d-*/; do
 
     mkdir -p "$STAGE/$name"
     cp -R "$dir/bin" "$dir/drivers" "$dir/LICENSE" "$STAGE/$name/"
+    cp -R "$STAGE/client/package" "$STAGE/$name/client"
     tar -czf "$OUT_DIR/$name.tar.gz" "${TAR_OWNER[@]}" -C "$STAGE" "$name"
     echo "Built $name.tar.gz"
     found=$((found + 1))
