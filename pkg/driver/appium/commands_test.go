@@ -681,14 +681,16 @@ func TestWaitForAnimationToEnd(t *testing.T) {
 	defer server.Close()
 	driver := createTestAppiumDriver(server)
 
-	step := &flow.WaitForAnimationToEndStep{}
+	// The mock's screenshots never decode, so they never match: the wait
+	// runs out and still passes.
+	step := &flow.WaitForAnimationToEndStep{BaseStep: flow.BaseStep{TimeoutMs: 200}}
 	result := driver.waitForAnimationToEnd(step)
 
 	if !result.Success {
 		t.Fatalf("expected success, got error: %v", result.Error)
 	}
-	if !strings.Contains(result.Message, "WARNING") {
-		t.Fatalf("expected warning message, got %q", result.Message)
+	if !strings.Contains(result.Message, "did not settle within 200ms") {
+		t.Fatalf("expected the timeout message, got %q", result.Message)
 	}
 }
 
@@ -1166,7 +1168,7 @@ func TestExecuteWaitForAnimationToEnd(t *testing.T) {
 	defer server.Close()
 	driver := createTestAppiumDriver(server)
 
-	step := &flow.WaitForAnimationToEndStep{}
+	step := &flow.WaitForAnimationToEndStep{BaseStep: flow.BaseStep{TimeoutMs: 100}}
 	result := driver.Execute(step)
 
 	if !result.Success {

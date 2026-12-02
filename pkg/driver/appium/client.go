@@ -508,14 +508,42 @@ func (c *Client) DragAndDrop(fromX, fromY, toX, toY, holdMs, moveMs int) error {
 	return c.performTouchAction(actions)
 }
 
-// Swipe performs a swipe gesture.
+// SwipeReleaseHoldMs is how long a swipe's finger rests at its end before
+// it lifts. Lifting while the finger still moves reads as a fling, so a drag
+// carried the content on past where it ended; the hold stops it there, as
+// the drag-and-drop gesture's settle does.
+const SwipeReleaseHoldMs = 150
+
+// Swipe performs a swipe gesture: press, move, rest, lift.
 func (c *Client) Swipe(startX, startY, endX, endY, durationMs int) error {
 	return c.performTouchAction([]map[string]interface{}{
 		{"type": "pointerMove", "duration": 0, "x": startX, "y": startY},
 		{"type": "pointerDown", "button": 0},
 		{"type": "pointerMove", "duration": durationMs, "x": endX, "y": endY},
+		{"type": "pause", "duration": SwipeReleaseHoldMs},
 		{"type": "pointerUp", "button": 0},
 	})
+}
+
+// TouchPath presses one finger at (startX, startY), holds holdMs, moves
+// through each leg ({x, y, ms}) in turn, rests SwipeReleaseHoldMs and
+// lifts: dragPath, as W3C pointer actions.
+func (c *Client) TouchPath(startX, startY, holdMs int, legs [][3]int) error {
+	actions := []map[string]interface{}{
+		{"type": "pointerMove", "duration": 0, "x": startX, "y": startY},
+		{"type": "pointerDown", "button": 0},
+	}
+	if holdMs > 0 {
+		actions = append(actions, map[string]interface{}{"type": "pause", "duration": holdMs})
+	}
+	for _, l := range legs {
+		actions = append(actions, map[string]interface{}{"type": "pointerMove", "duration": l[2], "x": l[0], "y": l[1]})
+	}
+	actions = append(actions,
+		map[string]interface{}{"type": "pause", "duration": SwipeReleaseHoldMs},
+		map[string]interface{}{"type": "pointerUp", "button": 0},
+	)
+	return c.performTouchAction(actions)
 }
 
 // Text Input

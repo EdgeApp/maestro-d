@@ -94,7 +94,9 @@ type Driver struct {
 
 	// Dialog handling (maestro-d: jsdialog.go)
 	dialogs dialogTracker
-	stopCh  chan struct{}
+	// choosers are the file choosers each tab opened (filechooser.go).
+	choosers fileChooserTracker
+	stopCh   chan struct{}
 
 	// Tab management
 	tabLabels map[string]*rod.Page // label → page mapping

@@ -702,6 +702,8 @@ func (se *ScriptEngine) ExpandStep(step flow.Step) {
 		s.AppID = se.ExpandVariables(s.AppID)
 	case *flow.StopSamplerStep: // maestro-d
 		s.Kind = se.ExpandVariables(s.Kind)
+	case *flow.SetDisplayDensityStep: // maestro-d
+		s.Density = se.ExpandVariables(s.Density)
 	case *flow.AssertWithAIStep: // maestro-d
 		s.Assertion = se.ExpandVariables(s.Assertion)
 	case *flow.InputTextStep:

@@ -77,6 +77,7 @@ accepted by every command and passed as CLI flags / JS `opts`.
 | [`pressKey`](#presskey) | `key` | Presses a key. Native iOS supports LOCK and UNLOCK to set and verify screen lock state; UNLOCK does not bypass a passcode. On iOS (WebDriverAgent) up, down, left, right (or dpad_up, …) and escape (or esc) are hardware keys sent with XCUITest's typeKey, which needs iOS or iPadOS 17: an older device answers UNSUPPORTED for them. tab, enter, delete and space are typed into the focused field. |
 | [`removeMedia`](#removemedia) | _none_ | Clears media added by addMedia (Android: MediaStore index). |
 | [`repeat`](#repeat) | — | Repeats steps. |
+| [`resetDisplayDensity`](#resetdisplaydensity) | _none_ | Puts an Android device's display density back to its physical one (wm density reset). |
 | [`resetPermissions`](#resetpermissions) | _none_ | Resets all browser permissions. |
 | [`resetTrafficShape`](#resettrafficshape) | _none_ | Removes the device's network shape through the call its host's config.json (or older network.json) configures for it. |
 | [`retry`](#retry) | — | Retries steps on failure. |
@@ -93,6 +94,7 @@ accepted by every command and passed as CLI flags / JS `opts`.
 | [`setClipboard`](#setclipboard) | `text` | Sets the clipboard to a specific text value. |
 | [`setCookies`](#setcookies) | — | Sets browser cookies via CDP. |
 | [`setDarkMode`](#setdarkmode) | `enabled` | Switches the system UI between dark and light appearance. |
+| [`setDisplayDensity`](#setdisplaydensity) | `density` | Sets an Android device's display density (wm density), in dots per inch, until resetDisplayDensity or the end of the session, which resets it. Both Android drivers (uiautomator2 and devicelab) run it over adb; iOS, the browser, the computer device and Appium answer UNSUPPORTED. |
 | [`setLocation`](#setlocation) | — | Sets device location. |
 | [`setNetworkConditions`](#setnetworkconditions) | — | Simulates network throttling or offline mode. |
 | [`setOrientation`](#setorientation) | `orientation` | Sets device orientation. |
@@ -1773,6 +1775,24 @@ Nested steps (`commands:` / `steps:`) are given as a YAML list or JSON array; th
 | `while` | `Condition` |  |
 | `commands` | `Step[]` | Steps to repeat |
 
+## `resetDisplayDensity`
+
+Puts an Android device's display density back to its physical one (wm density reset).
+
+```sh
+maestro-d resetDisplayDensity
+```
+```js
+await m.resetDisplayDensity()
+```
+
+| Key | Type | Description |
+| --- | --- | --- |
+| `optional` | `boolean` |  |
+| `label` | `string` |  |
+| `timeout` | `number` |  |
+| `platform` | `string` | Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). |
+
 ## `resetPermissions`
 
 Resets all browser permissions.
@@ -2127,6 +2147,27 @@ await m.setDarkMode({ enabled: '<enabled>', … })
 | `timeout` | `number` |  |
 | `platform` | `string` | Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). |
 | `enabled` | `unknown` |  |
+
+## `setDisplayDensity`
+
+Sets an Android device's display density (wm density), in dots per inch, until resetDisplayDensity or the end of the session, which resets it. Both Android drivers (uiautomator2 and devicelab) run it over adb; iOS, the browser, the computer device and Appium answer UNSUPPORTED.
+
+```sh
+maestro-d setDisplayDensity <density>
+maestro-d setDisplayDensity --density <density> [--key value …]
+```
+```js
+await m.setDisplayDensity('<density>')
+await m.setDisplayDensity({ density: '<density>', … })
+```
+
+| Key | Type | Description |
+| --- | --- | --- |
+| `optional` | `boolean` |  |
+| `label` | `string` |  |
+| `timeout` | `number` |  |
+| `platform` | `string` | Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). |
+| `density` | `number | string` | Dots per inch, a whole number from 72 to 1000 (e.g. 420); ${VAR} allowed |
 
 ## `setLocation`
 

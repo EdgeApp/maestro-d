@@ -1257,6 +1257,15 @@ export interface RepeatParams {
   commands?: Step[]
 }
 
+/** Puts an Android device's display density back to its physical one (wm density reset). */
+export interface ResetDisplayDensityParams {
+  optional?: boolean
+  label?: string
+  timeout?: number
+  /** Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). */
+  platform?: string
+}
+
 /** Resets all browser permissions. */
 export interface ResetPermissionsParams {
   optional?: boolean
@@ -1464,6 +1473,17 @@ export interface SetDarkModeParams {
   /** Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). */
   platform?: string
   enabled?: unknown
+}
+
+/** Sets an Android device's display density (wm density), in dots per inch, until resetDisplayDensity or the end of the session, which resets it. Both Android drivers (uiautomator2 and devicelab) run it over adb; iOS, the browser, the computer device and Appium answer UNSUPPORTED. */
+export interface SetDisplayDensityParams {
+  optional?: boolean
+  label?: string
+  timeout?: number
+  /** Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353). */
+  platform?: string
+  /** Dots per inch, a whole number from 72 to 1000 (e.g. 420); ${VAR} allowed */
+  density?: number | string
 }
 
 /** Sets device location. */
@@ -1983,6 +2003,7 @@ export const COMMANDS = {
   pressKey: { name: 'pressKey', scalar: 'key', bareField: 'key', valueLess: false, compound: false, doc: 'Presses a key. Native iOS supports LOCK and UNLOCK to set and verify screen lock state; UNLOCK does not bypass a passcode. On iOS (WebDriverAgent) up, down, left, right (or dpad_up, …) and escape (or esc) are hardware keys sent with XCUITest\'s typeKey, which needs iOS or iPadOS 17: an older device answers UNSUPPORTED for them. tab, enter, delete and space are typed into the focused field.' },
   removeMedia: { name: 'removeMedia', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Clears media added by addMedia (Android: MediaStore index).' },
   repeat: { name: 'repeat', scalar: null, bareField: null, valueLess: false, compound: true, doc: 'Repeats steps.' },
+  resetDisplayDensity: { name: 'resetDisplayDensity', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Puts an Android device\'s display density back to its physical one (wm density reset).' },
   resetPermissions: { name: 'resetPermissions', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Resets all browser permissions.' },
   resetTrafficShape: { name: 'resetTrafficShape', scalar: null, bareField: null, valueLess: true, compound: false, doc: 'Removes the device\'s network shape through the call its host\'s config.json (or older network.json) configures for it.' },
   retry: { name: 'retry', scalar: null, bareField: null, valueLess: false, compound: true, doc: 'Retries steps on failure.', files: { file: { kind: 'flow' } } },
@@ -1999,6 +2020,7 @@ export const COMMANDS = {
   setClipboard: { name: 'setClipboard', scalar: 'text', bareField: 'text', valueLess: false, compound: false, doc: 'Sets the clipboard to a specific text value.' },
   setCookies: { name: 'setCookies', scalar: null, bareField: null, valueLess: false, compound: false, doc: 'Sets browser cookies via CDP.' },
   setDarkMode: { name: 'setDarkMode', scalar: 'enabled', bareField: 'enabled', valueLess: false, compound: false, doc: 'Switches the system UI between dark and light appearance.' },
+  setDisplayDensity: { name: 'setDisplayDensity', scalar: 'density', bareField: 'density', valueLess: false, compound: false, doc: 'Sets an Android device\'s display density (wm density), in dots per inch, until resetDisplayDensity or the end of the session, which resets it. Both Android drivers (uiautomator2 and devicelab) run it over adb; iOS, the browser, the computer device and Appium answer UNSUPPORTED.' },
   setLocation: { name: 'setLocation', scalar: null, bareField: null, valueLess: false, compound: false, doc: 'Sets device location.' },
   setNetworkConditions: { name: 'setNetworkConditions', scalar: null, bareField: null, valueLess: false, compound: false, doc: 'Simulates network throttling or offline mode.' },
   setOrientation: { name: 'setOrientation', scalar: 'orientation', bareField: 'orientation', valueLess: false, compound: false, doc: 'Sets device orientation.' },
@@ -2094,6 +2116,7 @@ export interface CommandParams {
   pressKey: PressKeyParams
   removeMedia: RemoveMediaParams
   repeat: RepeatParams
+  resetDisplayDensity: ResetDisplayDensityParams
   resetPermissions: ResetPermissionsParams
   resetTrafficShape: ResetTrafficShapeParams
   retry: RetryParams
@@ -2110,6 +2133,7 @@ export interface CommandParams {
   setClipboard: SetClipboardParams
   setCookies: SetCookiesParams
   setDarkMode: SetDarkModeParams
+  setDisplayDensity: SetDisplayDensityParams
   setLocation: SetLocationParams
   setNetworkConditions: SetNetworkConditionsParams
   setOrientation: SetOrientationParams

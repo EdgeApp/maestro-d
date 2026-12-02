@@ -1,8 +1,8 @@
 package flow
 
 // maestro-d: device steps a test needs beyond upstream's: the status bar's
-// demo mode, whether the software keyboard is up, and the performance
-// samplers.
+// demo mode, whether the software keyboard is up, the performance samplers,
+// and the Android display density.
 
 import (
 	"fmt"
@@ -151,6 +151,49 @@ func (s *StartSamplerStep) EffectiveIntervalMs() int {
 		return s.IntervalMs
 	}
 	return DefaultSamplerIntervalMs
+}
+
+// SetDisplayDensityStep sets an Android device's display density (wm density), in dots per inch, until resetDisplayDensity or the end of the session, which resets it. Both Android drivers (uiautomator2 and devicelab) run it over adb; iOS, the browser, the computer device and Appium answer UNSUPPORTED.
+type SetDisplayDensityStep struct {
+	BaseStep `yaml:",inline"`
+	Density  string `yaml:"density"` // Dots per inch, a whole number from 72 to 1000 (e.g. 420); ${VAR} allowed
+}
+
+// Describe names the density.
+func (s *SetDisplayDensityStep) Describe() string { return "setDisplayDensity: " + s.Density }
+
+// ResetDisplayDensityStep puts an Android device's display density back to its physical one (wm density reset).
+type ResetDisplayDensityStep struct {
+	BaseStep `yaml:",inline"`
+}
+
+// Display densities setDisplayDensity accepts, in dots per inch.
+const (
+	MinDisplayDensity = 72
+	MaxDisplayDensity = 1000
+)
+
+// ValidateDisplayDensity checks a setDisplayDensity value. One that still
+// holds a ${VAR} is checked once the executor has expanded it.
+func ValidateDisplayDensity(v string) error {
+	if strings.Contains(v, "${") {
+		return nil
+	}
+	_, err := ParseDisplayDensity(v)
+	return err
+}
+
+// ParseDisplayDensity reads an expanded setDisplayDensity value.
+func ParseDisplayDensity(v string) (int, error) {
+	var dpi int
+	t := strings.TrimSpace(v)
+	if _, err := fmt.Sscanf(t, "%d", &dpi); err != nil || fmt.Sprint(dpi) != t {
+		return 0, fmt.Errorf("setDisplayDensity: density must be a whole number of dots per inch, got %q", v)
+	}
+	if dpi < MinDisplayDensity || dpi > MaxDisplayDensity {
+		return 0, fmt.Errorf("setDisplayDensity: density must be %d–%d, got %d", MinDisplayDensity, MaxDisplayDensity, dpi)
+	}
+	return dpi, nil
 }
 
 // AIThresholds overrides the AI checks' stopping points. Each is optional.

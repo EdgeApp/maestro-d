@@ -350,9 +350,66 @@ func (d *Driver) findByHref(sel flow.Selector) (*rod.Element, *core.ElementInfo,
 
 // findByRole finds an element by ARIA role using the accessibility tree.
 // If sel.Text is also set, filters by accessible name + role.
+//
+// The accessibility tree's query matches only an exact accessible name, so
+// a button named "Sign in to TeamStation" was not found by text "Sign in".
+// When the exact query finds nothing, the role's nodes are matched by name
+// the way a text selector matches: whole but ignoring case, then as a
+// substring ignoring case.
 func (d *Driver) findByRole(sel flow.Selector) (*rod.Element, *core.ElementInfo, error) {
 	text := sel.Text
-	return d.findByAXTree(text, sel.Role, sel)
+	elem, info, err := d.findByAXTree(text, sel.Role, sel)
+	if err == nil || strings.TrimSpace(text) == "" {
+		return elem, info, err
+	}
+	if e2, i2, err2 := d.findByRoleName(text, sel); err2 == nil {
+		return e2, i2, nil
+	}
+	return nil, nil, err
+}
+
+// findByRoleName finds the first visible node of sel.Role whose accessible
+// name equals text ignoring case, else contains it ignoring case.
+func (d *Driver) findByRoleName(text string, sel flow.Selector) (*rod.Element, *core.ElementInfo, error) {
+	body, err := d.page.Timeout(2 * time.Second).Element("body")
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to get body: %w", err)
+	}
+	result, err := (&proto.AccessibilityQueryAXTree{ObjectID: body.Object.ObjectID, Role: sel.Role}).Call(d.page)
+	if err != nil {
+		return nil, nil, fmt.Errorf("AX tree query failed: %w", err)
+	}
+	want := strings.ToLower(strings.TrimSpace(text))
+	var whole, partial []*proto.AccessibilityAXNode
+	for _, n := range result.Nodes {
+		if n.Name == nil {
+			continue
+		}
+		name := strings.ToLower(strings.TrimSpace(n.Name.Value.Str()))
+		switch {
+		case name == want:
+			whole = append(whole, n)
+		case strings.Contains(name, want):
+			partial = append(partial, n)
+		}
+	}
+	for _, n := range append(whole, partial...) {
+		if n.BackendDOMNodeID == 0 {
+			continue
+		}
+		elem, err := d.axNodeToElement(n)
+		if err != nil || isNonRenderableTag(elem) {
+			continue
+		}
+		if visible, err := elem.Visible(); err != nil || !visible {
+			continue
+		}
+		if !d.matchesStateFiltersFromAXNode(n, sel) {
+			continue
+		}
+		return elem, d.elementInfo(elem), nil
+	}
+	return nil, nil, fmt.Errorf("no visible %s named like %q", sel.Role, text)
 }
 
 // findByTextContains finds elements whose accessible name contains the given substring.

@@ -80,6 +80,14 @@ var commandOverrides = map[string]func(*Command){
 	"grantPermissions": func(c *Command) {
 		c.Doc = "Grants browser permissions to the current page's origin (or origin:), all origins on a page without one such as about:blank. Takes Maestro and Permissions API names: clipboard-read (CDP clipboardReadWrite), clipboard-write (clipboardSanitizedWrite), camera (videoCapture), microphone (audioCapture), location (geolocation), notifications, persistent-storage (durableStorage), screen-wake-lock, accelerometer and the other sensors (sensors), and any CDP Browser.PermissionType by its own name; case, '-' and '_' do not matter. A clipboard grant also emulates focus on the page, which the Clipboard API needs. An unknown name fails, listing the known ones."
 	},
+	// A string in Go so a flow can write ${DPI}; a number from JavaScript.
+	"setDisplayDensity": func(c *Command) {
+		for i := range c.Fields {
+			if c.Fields[i].Key == "density" {
+				c.Fields[i].TSType = "number | string"
+			}
+		}
+	},
 	// Decoded by a helper (flow/trafficshape.go), which the AST walk does
 	// not follow: it takes a map of its fields, each optional.
 	"setTrafficShape": func(c *Command) { c.ValueLess = false },

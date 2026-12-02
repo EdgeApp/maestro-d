@@ -1,8 +1,8 @@
 package executor
 
-// maestro-d: undoing, when a session ends, what it set on the device's
-// network: a traffic shape has no expiry, and airplane mode outlives the
-// session that turned it on.
+// maestro-d: undoing, when a session ends, what it set on the device: a
+// traffic shape has no expiry, and airplane mode and a display density
+// outlive the session that set them.
 
 import (
 	"context"
@@ -24,6 +24,7 @@ var cleanupBound = 4 * time.Second
 type sessionUndo struct {
 	shaped   bool // a setTrafficShape call was sent, and no reset since
 	airplane bool // setAirplaneMode or toggleAirplaneMode reached the driver
+	density  bool // setDisplayDensity reached the driver, and no reset since
 }
 
 // noteSet records a setTrafficShape that may have reached the shaper: any
@@ -38,8 +39,9 @@ func (u *sessionUndo) noteSet(err error) {
 	u.shaped = true
 }
 
-// Cleanup undoes what the session set: Android airplane mode off, then the
-// device's resetTrafficShape call, each bounded at cleanupBound and run on
+// Cleanup undoes what the session set: Android airplane mode off, the
+// display density reset, then the device's resetTrafficShape call, each
+// bounded at cleanupBound and run on
 // ctx rather than the session's (by now cancelled) base context. A failure
 // is logged and never stops the rest of the teardown. The daemon calls it
 // after cancelling the attach and before Close.
@@ -54,7 +56,7 @@ func (s *Session) Cleanup(ctx context.Context) {
 	s.ending = true
 	fr := s.fr
 	fr.stopSamplers() // maestro-d: nothing reads a sampler after this
-	if !fr.undo.airplane && !(fr.undo.shaped && fr.shaper != nil) {
+	if !fr.undo.airplane && !fr.undo.density && !(fr.undo.shaped && fr.shaper != nil) {
 		return // nothing to undo: the common case, with no driver call
 	}
 	// The teardown runs outside any step, so nothing else would contain a
@@ -64,6 +66,10 @@ func (s *Session) Cleanup(ctx context.Context) {
 	if fr.undo.airplane {
 		fr.undo.airplane = false
 		guardCleanup(id, "airplane mode off", func() { s.cleanupAirplane(ctx, id) })
+	}
+	if fr.undo.density {
+		fr.undo.density = false
+		guardCleanup(id, "resetDisplayDensity", func() { s.cleanupDensity(ctx, id) })
 	}
 	if fr.undo.shaped && fr.shaper != nil {
 		fr.undo.shaped = false
@@ -130,6 +136,37 @@ func (s *Session) cleanupAirplane(ctx context.Context, id string) {
 		logger.Info("session end: %s: airplane mode off", id)
 	case <-actx.Done():
 		logger.Warn("session end: %s: airplane mode off did not answer within %s; abandoned", id, cleanupBound)
+	}
+}
+
+// cleanupDensity puts the display density back. Like airplane mode it runs
+// over adb with no context, so a call still running at the bound is
+// abandoned.
+func (s *Session) cleanupDensity(ctx context.Context, id string) {
+	c, ok := core.Unwrap(s.fr.driver).(core.DisplayDensityController)
+	if !ok {
+		return
+	}
+	dctx, cancel := context.WithTimeout(ctx, cleanupBound)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				done <- fmt.Errorf("driver panic: %v", r)
+			}
+		}()
+		done <- c.ResetDisplayDensity()
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			logger.Warn("session end: %s: resetDisplayDensity failed: %v", id, err)
+			return
+		}
+		logger.Info("session end: %s: display density reset", id)
+	case <-dctx.Done():
+		logger.Warn("session end: %s: resetDisplayDensity did not answer within %s; abandoned", id, cleanupBound)
 	}
 }
 

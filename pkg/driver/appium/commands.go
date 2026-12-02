@@ -813,7 +813,13 @@ func (d *Driver) launchApp(step *flow.LaunchAppStep) *core.CommandResult {
 		}
 	}
 
-	if err := d.client.LaunchApp(appID); err != nil {
+	if len(step.Arguments) > 0 || (d.platform == "ios" && len(step.Environment) > 0) {
+		// maestro-d: launch arguments reach the app (applaunch.go); a
+		// plain activate dropped them.
+		if err := d.launchWithArguments(appID, step); err != nil {
+			return errorResult(err, fmt.Sprintf("Failed to launch app with arguments: %s: %v", appID, err))
+		}
+	} else if err := d.client.LaunchApp(appID); err != nil {
 		return errorResult(err, fmt.Sprintf("Failed to launch app: %s", appID))
 	}
 	d.launchedAppID = appID // maestro-d: GetState's appState
@@ -1088,14 +1094,37 @@ func iosKeyChar(name string) string {
 
 // Wait commands
 
-func (d *Driver) waitForAnimationToEnd(_ *flow.WaitForAnimationToEndStep) *core.CommandResult {
-	// NOTE: waitForAnimationToEnd is not fully implemented.
-	// Maestro uses screenshot comparison which is complex to implement correctly.
-	// For now, we pass this step with a warning.
-	return &core.CommandResult{
-		Success: true,
-		Message: "WARNING: waitForAnimationToEnd is not fully implemented - step passed without animation check",
+// animationThreshold is the share of pixels two screenshots may differ by
+// for the screen to count as still (0.5%, as upstream Maestro and the other
+// drivers).
+const animationThreshold = 0.005
+
+// waitForAnimationToEnd compares consecutive screenshots until two differ
+// by no more than animationThreshold, or the step's timeout (default 15 s)
+// passes. Like the other drivers it never fails for an animation that does
+// not end; a screenshot that cannot be taken fails it.
+func (d *Driver) waitForAnimationToEnd(step *flow.WaitForAnimationToEndStep) *core.CommandResult {
+	timeoutMs := step.TimeoutMs
+	if timeoutMs <= 0 {
+		timeoutMs = 15000
 	}
+	start := time.Now()
+	deadline := start.Add(time.Duration(timeoutMs) * time.Millisecond)
+	prev, err := d.client.Screenshot()
+	if err != nil {
+		return errorResult(err, fmt.Sprintf("Screenshot failed: %v", err))
+	}
+	for time.Now().Before(deadline) {
+		curr, err := d.client.Screenshot()
+		if err != nil {
+			return errorResult(err, fmt.Sprintf("Screenshot failed: %v", err))
+		}
+		if diff := core.ImageDifference(prev, curr); diff <= animationThreshold {
+			return successResult(fmt.Sprintf("Animation ended (%.1f%% diff, %dms)", diff*100, time.Since(start).Milliseconds()), nil)
+		}
+		prev = curr
+	}
+	return successResult(fmt.Sprintf("Animation did not settle within %dms — continuing", timeoutMs), nil)
 }
 
 func (d *Driver) waitUntil(step *flow.WaitUntilStep) *core.CommandResult {

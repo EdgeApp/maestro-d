@@ -35,7 +35,8 @@ type Driver struct {
 	foreground core.ForegroundProbe
 	// launchedAppID is the app launchApp last started, which may not be the
 	// session's own (maestro-d). GetState's appState compares with it.
-	launchedAppID string
+	launchedAppID    string
+	launchComponents map[string]string // maestro-d: each app's launcher activity, once found (applaunch.go)
 }
 
 // NewDriver creates a new Appium driver.

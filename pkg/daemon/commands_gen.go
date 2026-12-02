@@ -840,6 +840,12 @@ var CommandSpecs = map[string]CommandSpec{
 		{Key: "while", Type: "Condition", Doc: ""},
 		{Key: "commands", Type: "[]Step", Doc: "Steps to repeat"},
 	}},
+	"resetDisplayDensity": {Name: "resetDisplayDensity", Scalar: "", ValueLess: true, Compound: false, FreeForm: false, Doc: "Puts an Android device's display density back to its physical one (wm density reset).", Fields: []FieldSpec{
+		{Key: "optional", Type: "bool", Doc: ""},
+		{Key: "label", Type: "string", Doc: ""},
+		{Key: "timeout", Type: "int", Doc: ""},
+		{Key: "platform", Type: "string", Doc: "Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353)."},
+	}},
 	"resetPermissions": {Name: "resetPermissions", Scalar: "", ValueLess: true, Compound: false, FreeForm: false, Doc: "Resets all browser permissions.", Fields: []FieldSpec{
 		{Key: "optional", Type: "bool", Doc: ""},
 		{Key: "label", Type: "string", Doc: ""},
@@ -976,6 +982,13 @@ var CommandSpecs = map[string]CommandSpec{
 		{Key: "timeout", Type: "int", Doc: ""},
 		{Key: "platform", Type: "string", Doc: "Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353)."},
 		{Key: "enabled", Type: "any", Doc: ""},
+	}},
+	"setDisplayDensity": {Name: "setDisplayDensity", Scalar: "density", BareField: "density", ValueLess: false, Compound: false, FreeForm: false, Doc: "Sets an Android device's display density (wm density), in dots per inch, until resetDisplayDensity or the end of the session, which resets it. Both Android drivers (uiautomator2 and devicelab) run it over adb; iOS, the browser, the computer device and Appium answer UNSUPPORTED.", Fields: []FieldSpec{
+		{Key: "optional", Type: "bool", Doc: ""},
+		{Key: "label", Type: "string", Doc: ""},
+		{Key: "timeout", Type: "int", Doc: ""},
+		{Key: "platform", Type: "string", Doc: "Platform restricts this step to a single platform; when set and it doesn't match the running driver, the step is skipped (Maestro #1353)."},
+		{Key: "density", Type: "string", Doc: "Dots per inch, a whole number from 72 to 1000 (e.g. 420); ${VAR} allowed"},
 	}},
 	"setLocation": {Name: "setLocation", Scalar: "", ValueLess: false, Compound: false, FreeForm: false, Doc: "Sets device location.", Fields: []FieldSpec{
 		{Key: "optional", Type: "bool", Doc: ""},
