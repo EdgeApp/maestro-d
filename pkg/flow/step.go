@@ -1091,8 +1091,9 @@ func (s *AssertNotVisibleStep) Describe() string {
 }
 
 // Describe returns a human-readable description of the input text step.
+// The text itself is never shown: it may be a password (TypedTexts).
 func (s *InputTextStep) Describe() string {
-	return "inputText: \"" + s.Text + "\""
+	return "inputText: \"" + RedactText(s.Text) + "\""
 }
 
 // Describe returns a human-readable description of the launch app step.

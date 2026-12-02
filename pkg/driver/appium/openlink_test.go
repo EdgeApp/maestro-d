@@ -102,20 +102,42 @@ func TestOpenLinkAndroidHTTPSNoPackage(t *testing.T) {
 	if r := d.openLink(&flow.OpenLinkStep{Link: "https://example.com"}); !r.Success {
 		t.Fatalf("openLink failed: %s", r.Message)
 	}
-	if len(*calls) != 1 || (*calls)[0].path != "url" || (*calls)[0].url != "https://example.com" {
-		t.Fatalf("calls = %+v, want one POST /url", *calls)
-	}
+	// A web link with no app opens in Chrome by package: UiAutomator2's
+	// POST /url answers "URI and package arguments are required".
+	assertDeepLink(t, *calls, "https://example.com", "com.android.chrome")
 }
 
-func TestOpenLinkAndroidBrowserUsesURL(t *testing.T) {
+func TestOpenLinkAndroidBrowserUsesChrome(t *testing.T) {
 	server, calls := fakeLinkServer(t)
 	d := createTestAppiumDriver(server)
 	yes := true
 	if r := d.openLink(&flow.OpenLinkStep{Link: "http://example.com", Browser: &yes}); !r.Success {
 		t.Fatalf("openLink failed: %s", r.Message)
 	}
-	if len(*calls) != 1 || (*calls)[0].path != "url" {
-		t.Fatalf("calls = %+v, want one POST /url", *calls)
+	assertDeepLink(t, *calls, "http://example.com", "com.android.chrome")
+}
+
+// When Chrome refuses the link, the default handler (POST /url) gets it.
+func TestOpenLinkAndroidChromeRefusedFallsBackToURL(t *testing.T) {
+	var paths []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		paths = append(paths, r.URL.Path)
+		if strings.HasSuffix(r.URL.Path, "/execute/sync") {
+			w.WriteHeader(http.StatusInternalServerError)
+			writeJSON(w, map[string]interface{}{"value": map[string]interface{}{"error": "unknown error", "message": "No activity found"}})
+			return
+		}
+		writeJSON(w, map[string]interface{}{"value": nil})
+	}))
+	defer server.Close()
+	d := createTestAppiumDriver(server)
+	d.appID = ""
+	if r := d.openLink(&flow.OpenLinkStep{Link: "https://example.com"}); !r.Success {
+		t.Fatalf("openLink failed: %s", r.Message)
+	}
+	if len(paths) != 2 || !strings.HasSuffix(paths[1], "/url") {
+		t.Fatalf("paths = %v, want deepLink then POST /url", paths)
 	}
 }
 

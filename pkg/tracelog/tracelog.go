@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -74,13 +75,43 @@ func (c *capped) Write(p []byte) (int, error) {
 	return n, err
 }
 
+// RedactText is the placeholder that stands for typed text in every report,
+// log and trace: "<redacted, N chars>", N counting characters (runes), so a
+// reader can tell an empty or truncated entry from a full one without
+// seeing the text.
+func RedactText(s string) string {
+	return fmt.Sprintf("<redacted, %d chars>", len([]rune(s)))
+}
+
+// RedactIn replaces every occurrence of each secret in s, raw or as it
+// appears inside a Go-quoted (%q) string, by its RedactText placeholder.
+// Secrets shorter than MinScrubLen are left alone: replacing a one-letter
+// value would garble every message it happens to occur in, and such a
+// value is never a credential.
+func RedactIn(s string, secrets ...string) string {
+	for _, sec := range secrets {
+		if len([]rune(sec)) < MinScrubLen || s == "" {
+			continue
+		}
+		ph := RedactText(sec)
+		s = strings.ReplaceAll(s, sec, ph)
+		if q := strconv.Quote(sec); len(q) > 2 && q[1:len(q)-1] != sec {
+			s = strings.ReplaceAll(s, q[1:len(q)-1], ph)
+		}
+	}
+	return s
+}
+
+// MinScrubLen is the shortest secret RedactIn replaces inside free text.
+const MinScrubLen = 4
+
 // redactedKeys are the JSON fields that carry typed or pasted text:
 // element values, per-key action values and clipboard content.
 var redactedKeys = map[string]bool{"text": true, "value": true, "content": true}
 
 // Redact returns body (a JSON request body) for the trace, with every
 // string under a text, value or content field, at any depth, replaced by
-// "<redacted N chars>". A body that is not JSON is not echoed at all.
+// RedactText's placeholder. A body that is not JSON is not echoed at all.
 func Redact(body []byte) string {
 	var v any
 	if err := json.Unmarshal(body, &v); err != nil {
@@ -109,7 +140,7 @@ func redact(v any, secret bool) any {
 		return t
 	case string:
 		if secret {
-			return fmt.Sprintf("<redacted %d chars>", len([]rune(t)))
+			return RedactText(t)
 		}
 	}
 	return v

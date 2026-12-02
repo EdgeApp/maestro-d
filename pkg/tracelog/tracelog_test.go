@@ -26,7 +26,7 @@ func TestPathNeedsTheEnvAndAnOutputDir(t *testing.T) {
 func TestRedact(t *testing.T) {
 	clip := base64.StdEncoding.EncodeToString([]byte("sécret"))
 	cases := []struct{ body, mustNot, must string }{
-		{`{"text":"1234"}`, "1234", "<redacted 4 chars>"},
+		{`{"text":"1234"}`, "1234", "<redacted, 4 chars>"},
 		{`{"actions":[{"type":"key","actions":[{"type":"keyDown","value":"p"},{"type":"keyUp","value":"p"},{"type":"keyDown","value":"i"}]}]}`, `"value":"p"`, `"type":"keyDown"`},
 		{`{"content":"` + clip + `","contentType":"plaintext"}`, clip, `"contentType":"plaintext"`},
 		{`{"value":["a","b"],"strategy":"id"}`, `"a"`, `"strategy":"id"`},
@@ -72,4 +72,26 @@ func TestOpenCapsTheFile(t *testing.T) {
 		t.Error("an unopenable path should give nil, nil")
 	}
 	Discard().Printf("nothing")
+}
+
+func TestRedactTextAndRedactIn(t *testing.T) {
+	if got := RedactText("hunter22"); got != "<redacted, 8 chars>" {
+		t.Errorf("RedactText = %q", got)
+	}
+	if got := RedactText(""); got != "<redacted, 0 chars>" {
+		t.Errorf("RedactText(empty) = %q", got)
+	}
+	cases := []struct{ in, secret, want string }{
+		{"Entered text: hunter22", "hunter22", "Entered text: <redacted, 8 chars>"},
+		// The %q form of a secret with a quote in it is scrubbed as well.
+		{`failed to type "pa\"ss"`, `pa"ss`, `failed to type "<redacted, 5 chars>"`},
+		// A value shorter than MinScrubLen would garble the message.
+		{"element 1 of 12", "1", "element 1 of 12"},
+		{"", "hunter22", ""},
+	}
+	for _, c := range cases {
+		if got := RedactIn(c.in, c.secret); got != c.want {
+			t.Errorf("RedactIn(%q, %q) = %q, want %q", c.in, c.secret, got, c.want)
+		}
+	}
 }

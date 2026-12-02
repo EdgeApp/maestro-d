@@ -414,7 +414,17 @@ func (d *Driver) inputText(step *flow.InputTextStep) *core.CommandResult {
 			// only thing separating a driver reporting an empty field's hint
 			// from a keystroke lost to a janky frame.
 			before, _ := d.client.GetElementText(info.ID)
-			if err := d.client.ElementSendKeys(info.ID, text); err != nil {
+			err := d.client.ElementSendKeys(info.ID, text)
+			if err != nil && isStaleElement(err) {
+				// Redrawn between the find and the typing: find it again,
+				// once.
+				if again, findErr := d.findElement(step.Selector, timeout); findErr == nil && again != nil && again.ID != "" {
+					info = again
+					before, _ = d.client.GetElementText(info.ID)
+					err = d.client.ElementSendKeys(info.ID, text)
+				}
+			}
+			if err != nil {
 				return errorResult(err, "Failed to input text")
 			}
 			note := core.ConfirmTypedText(d.textField(info.ID), text, before, logger.Warn)
@@ -441,19 +451,35 @@ func (d *Driver) inputText(step *flow.InputTextStep) *core.CommandResult {
 		if elemID != "" {
 			d.waitForKeyboardFocus(elemID)
 			before, _ := d.client.GetElementText(elemID)
-			if err := d.client.ElementSendKeys(elemID, text); err != nil {
-				return errorResult(err, "Failed to input text")
+			err := d.client.ElementSendKeys(elemID, text)
+			if err != nil && isStaleElement(err) {
+				// XCUITest answers "stale element reference … is not present
+				// in the current view anymore" when the field was redrawn
+				// after the tap (every React Native sign-in, Safari's address
+				// bar). Re-find the focused field and try once more; with
+				// none, type through the keyboard.
+				logger.Warn("inputText: element %s went stale; re-finding the focused element", elemID)
+				d.lastTappedElementID = ""
+				elemID = d.findFocusedElementID()
+				if elemID != "" {
+					before, _ = d.client.GetElementText(elemID)
+					err = d.client.ElementSendKeys(elemID, text)
+				}
+				if elemID == "" || (err != nil && isStaleElement(err)) {
+					elemID = ""
+					err = d.typeIOSKeys(text)
+				}
 			}
-			verified = d.textField(elemID)
-			beforeText = before
-		} else {
-			// Final fallback: use "mobile: keys" which types into currently focused element
-			_, err := d.client.ExecuteMobile("keys", map[string]interface{}{
-				"keys": strings.Split(text, ""),
-			})
 			if err != nil {
 				return errorResult(err, "Failed to input text")
 			}
+			if elemID != "" {
+				verified = d.textField(elemID)
+				beforeText = before
+			}
+		} else if err := d.typeIOSKeys(text); err != nil {
+			// Final fallback: "mobile: keys" types into the focused element.
+			return errorResult(err, "Failed to input text")
 		}
 	} else {
 		// Android: prefer element-scoped typing into the focused element
@@ -483,6 +509,25 @@ func (d *Driver) inputText(step *flow.InputTextStep) *core.CommandResult {
 
 	note := core.ConfirmTypedText(verified, text, beforeText, logger.Warn)
 	return successResult(fmt.Sprintf("Input text: %s%s", text, note), nil)
+}
+
+// typeIOSKeys types text into whatever has keyboard focus, through
+// XCUITest's "mobile: keys": no element reference, so nothing goes stale.
+func (d *Driver) typeIOSKeys(text string) error {
+	_, err := d.client.ExecuteMobile("keys", map[string]interface{}{
+		"keys": strings.Split(text, ""),
+	})
+	return err
+}
+
+// isStaleElement reports whether err is WebDriver's "stale element
+// reference": the element id no longer names anything on screen.
+func isStaleElement(err error) bool {
+	if err == nil {
+		return false
+	}
+	m := strings.ToLower(err.Error())
+	return strings.Contains(m, "stale element") || strings.Contains(m, "not present in the current view")
 }
 
 // waitForKeyboardFocus polls until the element has keyboard focus or timeout.
@@ -856,7 +901,7 @@ func (d *Driver) openLink(step *flow.OpenLinkStep) *core.CommandResult {
 	}
 
 	msg := fmt.Sprintf("Opened link: %s", step.Link)
-	if step.Browser != nil && *step.Browser {
+	if step.Browser != nil && *step.Browser && d.platform == "ios" {
 		msg += " (browser flag set, but Appium uses system default handler)"
 	}
 	return successResult(msg, nil)
@@ -866,8 +911,12 @@ func (d *Driver) openLink(step *flow.OpenLinkStep) *core.CommandResult {
 // /url refuses a custom scheme ("URI and package arguments are required"),
 // so a link goes through `mobile: deepLink` with the package to open it in:
 // the step's appId, else the app launchApp started, else the session's app.
-// Only an http(s) link with no package known, or one the step sends to the
-// browser, goes to POST /url, which opens it in the default handler.
+// An http(s) link with no package known, or one the step sends to the
+// browser, opens in Chrome: `mobile: deepLink` with Chrome's package, since
+// newer UiAutomator2 servers refuse POST /url without a package too (a
+// cloud phone's Chrome session failed every openLink that way). POST /url,
+// the default handler, is the fallback when Chrome refuses the link (a
+// device without Chrome).
 func (d *Driver) openAndroidLink(step *flow.OpenLinkStep) error {
 	web := isWebLink(step.Link)
 	pkg := step.AppID
@@ -875,7 +924,14 @@ func (d *Driver) openAndroidLink(step *flow.OpenLinkStep) error {
 		pkg = d.sessionAppID()
 	}
 	if web && (pkg == "" || (step.Browser != nil && *step.Browser)) {
-		return d.client.OpenURL(step.Link)
+		_, err := d.client.ExecuteMobile("deepLink", map[string]interface{}{"url": step.Link, "package": AndroidChromePackage})
+		if err == nil {
+			return nil
+		}
+		if urlErr := d.client.OpenURL(step.Link); urlErr != nil {
+			return fmt.Errorf("open %s in Chrome (%s): %w; the default handler refused it too: %v", step.Link, AndroidChromePackage, err, urlErr)
+		}
+		return nil
 	}
 	if pkg == "" {
 		return fmt.Errorf("openLink %s on Android through Appium needs the package to open it in, and none is known: "+
@@ -884,6 +940,10 @@ func (d *Driver) openAndroidLink(step *flow.OpenLinkStep) error {
 	_, err := d.client.ExecuteMobile("deepLink", map[string]interface{}{"url": step.Link, "package": pkg})
 	return err
 }
+
+// AndroidChromePackage is the package an Android web link opens in when no
+// app is named.
+const AndroidChromePackage = "com.android.chrome"
 
 // isWebLink reports whether link is an http or https URL.
 func isWebLink(link string) bool {

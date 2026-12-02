@@ -153,7 +153,8 @@ func ConfirmTypedText(field TextField, typed, before string, warn func(format st
 	}
 
 	if warn != nil {
-		warn("inputText: field holds %q after typing %q — retyping", after, typed)
+		// Lengths only: the text may be a password, and this reaches the log.
+		warn("inputText: field holds %d of the %d characters typed — retyping", len([]rune(after)), len([]rune(typed)))
 	}
 	if clearErr := field.Clear(); clearErr != nil {
 		// Without the clear, retyping would append to the partial value and

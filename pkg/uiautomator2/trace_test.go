@@ -42,7 +42,7 @@ func TestClientTracesOnlyWhenAskedAndRedacts(t *testing.T) {
 			t.Errorf("trace leaks %q:\n%s", leak, trace)
 		}
 	}
-	if !strings.Contains(trace, "<redacted 4 chars>") || !strings.Contains(trace, "/actions") {
+	if !strings.Contains(trace, "<redacted, 4 chars>") || !strings.Contains(trace, "/actions") {
 		t.Errorf("trace lacks the redacted request lines:\n%s", trace)
 	}
 	c.SetLogPath(filepath.Join(path, "bad", "x.log")) // unopenable: keeps the old trace

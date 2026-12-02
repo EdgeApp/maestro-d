@@ -603,6 +603,7 @@ func (fr *FlowRunner) executeStep(idx int, step flow.Step) (report.Status, strin
 	default:
 		result = fr.driver.Execute(step)
 	}
+	redactResult(step, result)
 
 	stepDuration := time.Since(stepStart).Milliseconds()
 
@@ -1747,6 +1748,7 @@ func (fr *FlowRunner) executeNestedStep(step flow.Step) *core.CommandResult {
 		fr.script.ExpandStep(step)
 		result = fr.driver.Execute(step)
 	}
+	redactResult(step, result)
 
 	duration := time.Since(start).Milliseconds()
 

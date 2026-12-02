@@ -3,6 +3,7 @@ package report
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/devicelab-dev/maestro-runner/pkg/flow"
@@ -141,9 +142,12 @@ func TestBuildSkeleton_ExtractParams(t *testing.T) {
 		t.Errorf("commands[0].Params.Selector.Type = %q, want %q", commands[0].Params.Selector.Type, "id")
 	}
 
-	// Check inputText has text
-	if commands[1].Params == nil || commands[1].Params.Text != "hello" {
-		t.Error("commands[1] should have text param")
+	// Check inputText has its text's placeholder, never the text
+	if commands[1].Params == nil || commands[1].Params.Text != "<redacted, 5 chars>" {
+		t.Error("commands[1] should have a redacted text param")
+	}
+	if strings.Contains(commands[1].YAML, "hello") {
+		t.Errorf("commands[1].YAML echoes the typed text: %q", commands[1].YAML)
 	}
 
 	// Check swipe has direction
@@ -490,8 +494,8 @@ func TestExtractParams(t *testing.T) {
 				Selector: flow.Selector{ID: "field"},
 			},
 			check: func(t *testing.T, p *CommandParams) {
-				if p.Text != "hello world" {
-					t.Errorf("Text = %q, want %q", p.Text, "hello world")
+				if p.Text != "<redacted, 11 chars>" {
+					t.Errorf("Text = %q, want %q", p.Text, "<redacted, 11 chars>")
 				}
 				if p.Selector == nil || p.Selector.Type != "id" {
 					t.Error("expected selector with type=id")
