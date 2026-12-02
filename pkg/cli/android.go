@@ -129,6 +129,7 @@ func CreateAndroidDriver(cfg *RunConfig) (core.Driver, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	cleanup = portraitAfter(cleanup, dev)                              // maestro-d: auto-rotate stays off
 	driver, cleanup = attachAndroidCapture(driver, cleanup, dev, info) // maestro-d: screen capture
 
 	// 5. Wrap driver with Flutter VM Service fallback (lazy connection)
@@ -146,6 +147,25 @@ func CreateAndroidDriver(cfg *RunConfig) (core.Driver, func(), error) {
 	}
 
 	return driver, cleanup, nil
+}
+
+// portraitAfter runs cleanup (which stops the on-device instrumentation),
+// then leaves the device with auto-rotate off and the screen in portrait.
+// Stopping the instrumentation ends its UiAutomation connection, which
+// restores the rotation state it found when it connected — on a Pixel 8 on
+// Android 16 that turned auto-rotate back on at every detach and lease
+// release. A detached phone must not turn with the bench.
+func portraitAfter(cleanup func(), dev core.AndroidShell) func() {
+	return func() {
+		if cleanup != nil {
+			cleanup()
+		}
+		if err := core.LockAndroidPortrait(dev); err != nil {
+			logger.Warn("detach: could not leave auto-rotate off and the screen in portrait: %v", err)
+		} else {
+			logger.Info("detach: auto-rotate off, screen in portrait")
+		}
+	}
 }
 
 // createUIAutomator2Driver creates a direct UIAutomator2 driver (no Appium server needed).

@@ -4,6 +4,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"strings"
+	"time"
 )
 
 // Back presses the back button.
@@ -156,8 +158,16 @@ func (c *Client) Screenshot() ([]byte, error) {
 }
 
 // Source returns the UI hierarchy as XML.
+//
+// UiAutomator2 on Android 16 sometimes fails the dump with "Cannot set
+// AccessibilityNodeInfo's field 'mSealed' to 'true'" when a node changes
+// while it is read; the read is retried once after sourceSealedRetry.
 func (c *Client) Source() (string, error) {
 	data, err := c.request("GET", c.sessionPath("/source"), nil)
+	if err != nil && isSealedNodeError(err) {
+		time.Sleep(sourceSealedRetry)
+		data, err = c.request("GET", c.sessionPath("/source"), nil)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -169,6 +179,16 @@ func (c *Client) Source() (string, error) {
 
 	source, _ := resp.Value.(string)
 	return source, nil
+}
+
+// sourceSealedRetry is how long Source waits before reading the page source
+// again after an mSealed failure.
+var sourceSealedRetry = 250 * time.Millisecond
+
+// isSealedNodeError reports whether err is UiAutomator2's failure to seal
+// an AccessibilityNodeInfo while dumping the page source.
+func isSealedNodeError(err error) bool {
+	return strings.Contains(err.Error(), "mSealed")
 }
 
 // GetOrientation returns the current orientation.

@@ -125,6 +125,10 @@ const (
 	StepStartSampler    StepType = "startSampler"
 	StepStopSampler     StepType = "stopSampler"
 
+	// maestro-d: the Android display density (device_steps.go)
+	StepSetDisplayDensity   StepType = "setDisplayDensity"
+	StepResetDisplayDensity StepType = "resetDisplayDensity"
+
 	// maestro-d: pointer gestures (pointer_steps.go)
 	StepHoverOn  StepType = "hoverOn"
 	StepHoldOn   StepType = "holdOn"

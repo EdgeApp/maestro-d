@@ -40,6 +40,40 @@ func (fr *FlowRunner) executeStatusBarStep(step *flow.SetStatusBarStep) *core.Co
 	return fr.driver.Execute(step)
 }
 
+// executeDensityStep runs setDisplayDensity and resetDisplayDensity
+// through a driver that can change the density (core.DisplayDensityController:
+// the Android drivers over adb), and notes a set for the session's end to
+// reset. Anything else answers UNSUPPORTED.
+func (fr *FlowRunner) executeDensityStep(step flow.Step) *core.CommandResult {
+	fr.script.ExpandStep(step)
+	c, ok := core.Unwrap(fr.driver).(core.DisplayDensityController)
+	if !ok {
+		platform := strings.ToLower(driverPlatform(fr.driver))
+		return unsupportedResult(fmt.Sprintf("%s: only an Android device driven over adb (the uiautomator2 or devicelab driver) can change its display density, not this %s device's driver", step.Type(), platform))
+	}
+	switch s := step.(type) {
+	case *flow.SetDisplayDensityStep:
+		dpi, err := flow.ParseDisplayDensity(s.Density)
+		if err != nil {
+			return errorResult(&UsageError{Err: err})
+		}
+		// A failed call may still have applied, so the end of the
+		// session resets it either way.
+		fr.undo.density = true
+		if err := c.SetDisplayDensity(dpi); err != nil {
+			return errorResult(err)
+		}
+		return &core.CommandResult{Success: true, Message: fmt.Sprintf("display density set to %d dpi", dpi), Data: map[string]any{"density": dpi}}
+	case *flow.ResetDisplayDensityStep:
+		if err := c.ResetDisplayDensity(); err != nil {
+			return errorResult(err)
+		}
+		fr.undo.density = false
+		return &core.CommandResult{Success: true, Message: "display density reset"}
+	}
+	return errorResult(fmt.Errorf("not a display density step: %s", step.Type()))
+}
+
 // sample is one reading, atMs after the sampler started.
 type sample struct {
 	AtMs  int64   `json:"atMs"`

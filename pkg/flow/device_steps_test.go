@@ -55,3 +55,32 @@ func TestDeviceSteps_Refused(t *testing.T) {
 		}
 	}
 }
+
+func TestDisplayDensitySteps_Parse(t *testing.T) {
+	for y, want := range map[string]string{
+		"setDisplayDensity: 420":                "420",
+		"setDisplayDensity:\n  density: 320":    "320",
+		"setDisplayDensity:\n  density: ${DPI}": "${DPI}",
+	} {
+		s, err := ParseStep([]byte(y), "t")
+		d, ok := s.(*SetDisplayDensityStep)
+		if err != nil || !ok || d.Density != want || d.Type() != StepSetDisplayDensity {
+			t.Fatalf("%q: %#v %v", y, s, err)
+		}
+		if d.Describe() != "setDisplayDensity: "+want {
+			t.Errorf("Describe = %q", d.Describe())
+		}
+	}
+	s, err := ParseStep([]byte("resetDisplayDensity"), "t")
+	if _, ok := s.(*ResetDisplayDensityStep); err != nil || !ok || s.Type() != StepResetDisplayDensity {
+		t.Fatalf("resetDisplayDensity: %#v %v", s, err)
+	}
+	for _, y := range []string{"setDisplayDensity: 0", "setDisplayDensity: 71", "setDisplayDensity: 1001", "setDisplayDensity: 4.5", "setDisplayDensity: big", "setDisplayDensity:"} {
+		if _, err := ParseStep([]byte(y), "t"); err == nil || !strings.Contains(err.Error(), "setDisplayDensity") {
+			t.Errorf("%q: err = %v", y, err)
+		}
+	}
+	if !IsStepType("setDisplayDensity") || !IsStepType("resetDisplayDensity") {
+		t.Error("the density steps are not step types")
+	}
+}
