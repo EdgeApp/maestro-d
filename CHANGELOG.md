@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fixed: On the Appium driver (AWS Device Farm's phones), `setOrientation` turns to `LANDSCAPE_LEFT`, sent as WebDriver's `LANDSCAPE`, as the UiAutomator2 driver treats it. The name went to the server as written, and an Appium server takes only `PORTRAIT` and `LANDSCAPE`, so UiAutomator2 answered IllegalArgumentException. `LANDSCAPE_RIGHT` and `UPSIDE_DOWN` are refused with that reason on an Appium device, and an unknown name is refused before anything is sent.
+
 ## 3.4.8 (2026-12-02)
 
 - fixed: On the Appium driver on iOS (AWS Device Farm's iPhones), `openLink` of an http(s) link opens it in the app, through XCUITest's `mobile: deepLink` with the step's `appId` or the session's app. Appium's `POST /url` types the link into Safari's address bar on a real iPhone, and iOS never hands a typed URL to the app that claims it as a universal link, so the app's own web links opened a Safari page instead. With `browser: true`, with no app known, or on a server that refuses `deepLink`, the link goes to Safari as before; custom-scheme links are unchanged.
