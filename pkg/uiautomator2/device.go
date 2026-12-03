@@ -161,11 +161,15 @@ func (c *Client) Screenshot() ([]byte, error) {
 //
 // UiAutomator2 on Android 16 sometimes fails the dump with "Cannot set
 // AccessibilityNodeInfo's field 'mSealed' to 'true'" when a node changes
-// while it is read; the read is retried once after sourceSealedRetry.
+// while it is read, and goes on failing while the screen animates; the read
+// is retried up to sourceSealedRetries times, waiting sourceSealedRetry
+// before the first and twice as long before each next one.
 func (c *Client) Source() (string, error) {
 	data, err := c.request("GET", c.sessionPath("/source"), nil)
-	if err != nil && isSealedNodeError(err) {
-		time.Sleep(sourceSealedRetry)
+	wait := sourceSealedRetry
+	for retry := 0; retry < sourceSealedRetries && err != nil && isSealedNodeError(err); retry++ {
+		time.Sleep(wait)
+		wait *= 2
 		data, err = c.request("GET", c.sessionPath("/source"), nil)
 	}
 	if err != nil {
@@ -182,8 +186,12 @@ func (c *Client) Source() (string, error) {
 }
 
 // sourceSealedRetry is how long Source waits before reading the page source
-// again after an mSealed failure.
+// again after its first mSealed failure; each later wait doubles it.
 var sourceSealedRetry = 250 * time.Millisecond
+
+// sourceSealedRetries is how many times Source reads again after mSealed
+// failures: 250, 500, 1000 and 2000 ms, about 3.75 s in all.
+const sourceSealedRetries = 4
 
 // isSealedNodeError reports whether err is UiAutomator2's failure to seal
 // an AccessibilityNodeInfo while dumping the page source.

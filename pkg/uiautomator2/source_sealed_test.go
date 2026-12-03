@@ -40,14 +40,26 @@ func TestSourceRetriesOnceOnSealedNode(t *testing.T) {
 	}
 }
 
-func TestSourceSealedTwiceFails(t *testing.T) {
-	client, calls, done := sealedServer(t, 2)
+func TestSourceRetriesWhileTheTreeKeepsChanging(t *testing.T) {
+	client, calls, done := sealedServer(t, sourceSealedRetries)
+	defer done()
+	source, err := client.Source()
+	if err != nil || !strings.Contains(source, "<hierarchy>") {
+		t.Fatalf("Source = %q, %v", source, err)
+	}
+	if calls.Load() != sourceSealedRetries+1 {
+		t.Errorf("source read %d times, want %d", calls.Load(), sourceSealedRetries+1)
+	}
+}
+
+func TestSourceSealedPastTheRetriesFails(t *testing.T) {
+	client, calls, done := sealedServer(t, sourceSealedRetries+1)
 	defer done()
 	if _, err := client.Source(); err == nil || !strings.Contains(err.Error(), "mSealed") {
 		t.Fatalf("Source error = %v, want the mSealed error", err)
 	}
-	if calls.Load() != 2 {
-		t.Errorf("source read %d times, want 2 (one retry)", calls.Load())
+	if calls.Load() != sourceSealedRetries+1 {
+		t.Errorf("source read %d times, want %d", calls.Load(), sourceSealedRetries+1)
 	}
 }
 
