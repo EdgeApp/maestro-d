@@ -1267,3 +1267,38 @@ func TestTakeScreenshotReturnsDecodedData(t *testing.T) {
 		t.Fatalf("expected decoded image data, got %q", string(data))
 	}
 }
+
+func TestSetOrientationSendsWebDriverNames(t *testing.T) {
+	var sent []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/orientation") && r.Method == "POST" {
+			var body map[string]interface{}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			sent = append(sent, body["orientation"].(string))
+		}
+		writeJSON(w, map[string]interface{}{"value": nil})
+	}))
+	defer server.Close()
+	driver := createTestAppiumDriver(server)
+
+	for _, name := range []string{"PORTRAIT", "LANDSCAPE", "LANDSCAPE_LEFT", "landscapeLeft"} {
+		if result := driver.setOrientation(&flow.SetOrientationStep{Orientation: name}); !result.Success {
+			t.Fatalf("%s: expected success, got %v - %s", name, result.Error, result.Message)
+		}
+	}
+	want := []string{"PORTRAIT", "LANDSCAPE", "LANDSCAPE", "LANDSCAPE"}
+	if strings.Join(sent, ",") != strings.Join(want, ",") {
+		t.Fatalf("sent %v, want %v", sent, want)
+	}
+
+	for _, name := range []string{"LANDSCAPE_RIGHT", "UPSIDE_DOWN", "SIDEWAYS"} {
+		result := driver.setOrientation(&flow.SetOrientationStep{Orientation: name})
+		if result.Success {
+			t.Fatalf("%s: expected a refusal", name)
+		}
+	}
+	if len(sent) != len(want) {
+		t.Fatalf("a refused orientation reached the server: %v", sent)
+	}
+}

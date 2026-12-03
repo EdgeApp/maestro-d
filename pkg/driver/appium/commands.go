@@ -913,12 +913,32 @@ func (d *Driver) setLocation(step *flow.SetLocationStep) *core.CommandResult {
 	return successResult(fmt.Sprintf("Set location to (%.6f, %.6f)", lat, lon), nil)
 }
 
+// webDriverOrientations maps setOrientation's names, upper-cased without
+// underscores, to the two the WebDriver orientation endpoint takes: an
+// Appium server refuses any other (UiAutomator2 answers
+// IllegalArgumentException for LANDSCAPE_LEFT). LANDSCAPE_LEFT is LANDSCAPE,
+// as the UiAutomator2 driver's user_rotation 1 has it.
+var webDriverOrientations = map[string]string{
+	"PORTRAIT":      "PORTRAIT",
+	"LANDSCAPE":     "LANDSCAPE",
+	"LANDSCAPELEFT": "LANDSCAPE",
+}
+
 func (d *Driver) setOrientation(step *flow.SetOrientationStep) *core.CommandResult {
-	orientation := strings.ToLower(step.Orientation)
-	if err := d.client.SetOrientation(orientation); err != nil {
-		return errorResult(err, fmt.Sprintf("Failed to set orientation: %s", orientation))
+	name := strings.ToUpper(strings.ReplaceAll(step.Orientation, "_", ""))
+	orientation, ok := webDriverOrientations[name]
+	if !ok {
+		if name == "LANDSCAPERIGHT" || name == "UPSIDEDOWN" {
+			return errorResult(fmt.Errorf("unsupported orientation: %s", step.Orientation),
+				fmt.Sprintf("An Appium device turns only to PORTRAIT and LANDSCAPE (LANDSCAPE_LEFT), not %s", step.Orientation))
+		}
+		return errorResult(fmt.Errorf("invalid orientation: %s", step.Orientation),
+			fmt.Sprintf("Orientation must be PORTRAIT, LANDSCAPE, LANDSCAPE_LEFT, LANDSCAPE_RIGHT, or UPSIDE_DOWN, got: %s", step.Orientation))
 	}
-	return successResult(fmt.Sprintf("Set orientation to %s", orientation), nil)
+	if err := d.client.SetOrientation(orientation); err != nil {
+		return errorResult(err, fmt.Sprintf("Failed to set orientation: %s", step.Orientation))
+	}
+	return successResult(fmt.Sprintf("Set orientation to %s", step.Orientation), nil)
 }
 
 func (d *Driver) openLink(step *flow.OpenLinkStep) *core.CommandResult {
