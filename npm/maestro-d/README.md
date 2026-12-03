@@ -90,7 +90,7 @@ static attach(opts?: ConnectOptions & DeviceAttachOptions): Promise<MaestroDevic
 | `idleTimeout` | seconds idle before the spawned daemon exits (0 = never; default 1800) |
 | `http`, `token` | also listen on TCP (`127.0.0.1:7788`) with a bearer token |
 | `url`, `token` | connect to an existing TCP listener instead of the unix socket (nothing is spawned) |
-| `hub`, `token`, `ca` | connect to the daemon or hub on another machine: `'host[:port]'` (port 7433 by default), `'https://host[:port]'`, or `true` for `localhost:7433`. Nothing is spawned, `name` is ignored, and no working directory is sent (see below). `ca` is PEM text or a file path for a self-signed certificate. Defaults: `$MAESTRO_D_HUB`, `$MAESTRO_D_TOKEN`, `$MAESTRO_D_CA` |
+| `hub`, `token`, `ca` | connect to the daemon or hub on another machine: `'host[:port]'` (port 7433 by default), `'https://host[:port]'`, or `true` for `localhost:7433`. Nothing is spawned, `name` is ignored, and no working directory is sent (see below). `ca` is PEM text or a file path for a self-signed certificate. Defaults: `$MAESTRO_D_HUB`, `$MAESTRO_D_TOKEN`, `$MAESTRO_D_CA`. `hub: false` connects to this machine's own daemon `name` whatever `$MAESTRO_D_HUB` says |
 | `bin` | path to the binary (else `$MAESTRO_D_BIN`, the platform package, `PATH`) |
 | `startTimeout` | ms to wait for the daemon to come up (default 20000) |
 | `log` | `(line) => void` for "Starting daemon …" progress |
@@ -345,7 +345,7 @@ a response that has no envelope (`401` is `USAGE`, `403` `FORBIDDEN`).
 | `MAESTRO_DEVICE` | default device id for `attach()` |
 | `MAESTRO_D_BIN` | path to the Go binary |
 | `MAESTRO_D_HOME` | run-file root (default `~/.maestro-d`); sockets, logs and reports live under `run/<name>/` |
-| `MAESTRO_D_HUB` | connect to this hub (`host[:port]`, `https://host[:port]`) when neither `hub` nor `url` is given |
+| `MAESTRO_D_HUB` | connect to this hub (`host[:port]`, `https://host[:port]`) when neither `hub` (`false` included) nor `url` is given |
 | `MAESTRO_D_TOKEN` | bearer token for `hub` / `url` when `token` is not given |
 | `MAESTRO_D_CA` | PEM file of trust roots for an https hub, when `ca` is not given |
 

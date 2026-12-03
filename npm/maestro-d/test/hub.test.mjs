@@ -145,6 +145,23 @@ describe('connect({hub})', () => {
     md.close()
   })
 
+  test('hub: false reaches the named local daemon whatever MAESTRO_D_HUB says', async () => {
+    process.env.MAESTRO_D_HUB = addr
+    process.env.MAESTRO_D_TOKEN = 't'
+    const name = `hub-false-${process.pid}`
+    // Local, so a daemon that is not running is refused, never answered by the hub.
+    await assert.rejects(MaestroD.connect({ name, hub: false, spawn: false }), (err) => {
+      assert.equal(err.code, 'DAEMON_UNAVAILABLE')
+      assert.match(err.message, new RegExp(`daemon "${name}" is not running`))
+      return true
+    })
+    assert.equal(requests.length, 0)
+    // Without it the environment's hub answers.
+    const md = await MaestroD.connect({ name })
+    assert.equal(md.hub, true)
+    md.close()
+  })
+
   test('an explicit url wins over MAESTRO_D_HUB and keeps cwd', async () => {
     process.env.MAESTRO_D_HUB = '203.0.113.1:1'
     const md = await MaestroD.connect({ url: `http://${addr}` })

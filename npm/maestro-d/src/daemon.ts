@@ -57,9 +57,11 @@ export interface ConnectOptions extends SpawnOptions {
    * Connect to a hub, or any daemon's TCP listener, at `host[:port]`
    * (default port 7433) or `https://host[:port]`; `true` means localhost.
    * Nothing is spawned, and calls send no host directories (`cwd`): the
-   * hub is another machine. Default `$MAESTRO_D_HUB`.
+   * hub is another machine. Default `$MAESTRO_D_HUB`. `false` means this
+   * machine's own daemon `name`, whatever `$MAESTRO_D_HUB` says: a program
+   * that also drives a hub sets it for the daemon it starts for itself.
    */
-  hub?: string | true
+  hub?: string | true | false
   /**
    * Connect to a daemon's TCP listener (`http://host:7788`) instead of the
    * local unix socket. Nothing is spawned in this mode. Unlike `hub`, calls
@@ -209,7 +211,7 @@ export class MaestroD {
    */
   static async connect(opts: ConnectOptions = {}): Promise<MaestroD> {
     const name = resolveName(opts.name)
-    const hub = opts.hub ?? (opts.url ? undefined : process.env[ENV_HUB] || undefined)
+    const hub = opts.hub === false ? undefined : opts.hub ?? (opts.url ? undefined : process.env[ENV_HUB] || undefined)
     if (hub !== undefined || opts.url) {
       const url = hub !== undefined ? hubURL(hub) : (opts.url as string)
       const token = opts.token ?? (process.env[ENV_TOKEN] || undefined)
