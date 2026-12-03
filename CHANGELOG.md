@@ -3,6 +3,7 @@
 ## Unreleased
 
 - fixed: On the Appium driver (AWS Device Farm's phones), `setOrientation` turns to `LANDSCAPE_LEFT`, sent as WebDriver's `LANDSCAPE`, as the UiAutomator2 driver treats it. The name went to the server as written, and an Appium server takes only `PORTRAIT` and `LANDSCAPE`, so UiAutomator2 answered IllegalArgumentException. `LANDSCAPE_RIGHT` and `UPSIDE_DOWN` are refused with that reason on an Appium device, and an unknown name is refused before anything is sent.
+- added: `MaestroD.connect({ name, hub: false })` reaches this machine's own daemon `name` and never `$MAESTRO_D_HUB`'s hub. Without it a program that drives a hub through the environment and also starts a local daemon of its own (an end-to-end runner's browser) had its `connect({ name })` answered by the hub, whose run directory and devices are not its own.
 
 ## 3.4.8 (2026-12-02)
 
