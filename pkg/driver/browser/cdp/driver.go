@@ -130,6 +130,24 @@ type Driver struct {
 	closeErr  error
 }
 
+// baseLauncher is Chrome with a clean profile, the password manager off, and
+// no throttling of a page that is covered or in the background: on a Mac
+// running several browsers at once, Chrome otherwise suspends a covered
+// window's renderer, its timers stop, and every CDP call to it hangs until
+// the protocol timeout.
+func baseLauncher(headless bool) *launcher.Launcher {
+	return launcher.New().Headless(headless).
+		Set("no-first-run").
+		Set("disable-default-apps").
+		Set("disable-popup-blocking").
+		Set("disable-translate").
+		Set("disable-background-timer-throttling").
+		Set("disable-backgrounding-occluded-windows").
+		Set("disable-renderer-backgrounding").
+		Set("disable-component-update").
+		Set("password-store", "basic")
+}
+
 // New creates a new browser Driver.
 func New(cfg Config) (*Driver, error) {
 	if cfg.ViewportW == 0 {
@@ -149,15 +167,7 @@ func New(cfg Config) (*Driver, error) {
 	// Priority: ChromeBin (direct path) > Browser flag > default (chromium/download)
 	chromeBin := resolveBrowserBin(cfg)
 
-	// Use a clean profile with password manager disabled
-	l := launcher.New().Headless(cfg.Headless).
-		Set("no-first-run").
-		Set("disable-default-apps").
-		Set("disable-popup-blocking").
-		Set("disable-translate").
-		Set("disable-background-timer-throttling").
-		Set("disable-component-update").
-		Set("password-store", "basic")
+	l := baseLauncher(cfg.Headless)
 	// Chrome's setuid sandbox relies on user namespaces, which CI runners
 	// (e.g. GitHub Actions) restrict — causing the zygote to abort on launch.
 	// Disable the sandbox only under CI or when explicitly requested.
