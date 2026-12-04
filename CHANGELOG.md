@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.4.10 (2026-12-03)
+
 - fixed: On the UiAutomator2 driver, an mSealed page-source failure is retried only while about 12 s have gone by (`sourceSealedBudget`). 3.4.9 retried it four times however long each read took, and a failing read can take the client's full 10 s, so on a screen that kept animating a hierarchy read outlasted a caller's 30 s request deadline and was aborted (INTERRUPTED) instead of answering the mSealed error.
 
 ## 3.4.9 (2026-12-03)
