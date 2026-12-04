@@ -78,3 +78,27 @@ func TestSourceOtherErrorIsNotRetried(t *testing.T) {
 		t.Errorf("source read %d times, want 1", calls.Load())
 	}
 }
+
+func TestSourceStopsRetryingPastItsBudget(t *testing.T) {
+	var calls atomic.Int32
+	client, server := newTestClientWithSession(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		// Each failing read is slow, as UiAutomator2's is while the screen animates.
+		time.Sleep(40 * time.Millisecond)
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(sealedError))
+	})
+	prevRetry, prevBudget := sourceSealedRetry, sourceSealedBudget
+	sourceSealedRetry, sourceSealedBudget = 10*time.Millisecond, 100*time.Millisecond
+	defer func() { sourceSealedRetry, sourceSealedBudget = prevRetry, prevBudget; server.Close() }()
+	started := time.Now()
+	if _, err := client.Source(); err == nil || !strings.Contains(err.Error(), "mSealed") {
+		t.Fatalf("Source error = %v, want the mSealed error", err)
+	}
+	if n := calls.Load(); n < 2 || n >= sourceSealedRetries+1 {
+		t.Errorf("source read %d times, want more than once and fewer than %d", n, sourceSealedRetries+1)
+	}
+	if elapsed := time.Since(started); elapsed > 300*time.Millisecond {
+		t.Errorf("Source took %s, past its budget", elapsed)
+	}
+}

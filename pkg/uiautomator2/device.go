@@ -163,11 +163,18 @@ func (c *Client) Screenshot() ([]byte, error) {
 // AccessibilityNodeInfo's field 'mSealed' to 'true'" when a node changes
 // while it is read, and goes on failing while the screen animates; the read
 // is retried up to sourceSealedRetries times, waiting sourceSealedRetry
-// before the first and twice as long before each next one.
+// before the first and twice as long before each next one, and only while
+// the read, with the next wait, stays inside sourceSealedBudget: a failing
+// read can take up to the client's 10 s timeout, and five of them would
+// outlast a caller's 30 s request deadline.
 func (c *Client) Source() (string, error) {
+	started := time.Now()
 	data, err := c.request("GET", c.sessionPath("/source"), nil)
 	wait := sourceSealedRetry
 	for retry := 0; retry < sourceSealedRetries && err != nil && isSealedNodeError(err); retry++ {
+		if time.Since(started)+wait > sourceSealedBudget {
+			break
+		}
 		time.Sleep(wait)
 		wait *= 2
 		data, err = c.request("GET", c.sessionPath("/source"), nil)
@@ -188,6 +195,11 @@ func (c *Client) Source() (string, error) {
 // sourceSealedRetry is how long Source waits before reading the page source
 // again after its first mSealed failure; each later wait doubles it.
 var sourceSealedRetry = 250 * time.Millisecond
+
+// sourceSealedBudget is how long Source goes on retrying an mSealed read:
+// no retry starts past it, so one more read (at most the client's 10 s
+// timeout) still answers inside a caller's 30 s request deadline.
+var sourceSealedBudget = 12 * time.Second
 
 // sourceSealedRetries is how many times Source reads again after mSealed
 // failures: 250, 500, 1000 and 2000 ms, about 3.75 s in all.
