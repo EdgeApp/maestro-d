@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.4.11 (2026-12-04)
+
 - fixed: The browser driver launches Chrome with `--disable-backgrounding-occluded-windows` and `--disable-renderer-backgrounding` as well as `--disable-background-timer-throttling`. On a Mac running several browsers at once, Chrome suspended the renderer of a window another one covered: its timers stopped, and every CDP call to the page hung until the protocol's 180 s timeout (`Runtime.callFunctionOn timed out`).
 
 ## 3.4.10 (2026-12-03)
